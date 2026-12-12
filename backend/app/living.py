@@ -330,6 +330,11 @@ def decision(task_id: int, decision: str):
     return decide_task(task_id, decision)
 
 
+@router.post("/tasks/{task_id}/retry")
+def retry(task_id: int):
+    return retry_task(task_id)
+
+
 @router.post("/tasks/{task_id}/cancel")
 def cancel(task_id: int):
     return cancel_task(task_id)
