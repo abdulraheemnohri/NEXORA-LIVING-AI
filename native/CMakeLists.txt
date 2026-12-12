@@ -38,3 +38,6 @@ else()
   target_compile_options(nsee_safetensors_io_tests PRIVATE -Wall -Wextra -Wpedantic -Werror -UNDEBUG)
 endif()
 add_test(NAME nsee_safetensors_io_tests COMMAND nsee_safetensors_io_tests)
+
+# V3 is a separate dependency-free C11 target and is tested in the main native CI.
+add_subdirectory(v3)
