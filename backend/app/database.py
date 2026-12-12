@@ -45,3 +45,7 @@ def init_db():
             tool_id TEXT PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 1,installed_at TEXT NOT NULL)""")
         db.execute("""CREATE TABLE IF NOT EXISTS installed_skills(
             skill_id TEXT PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 1,installed_at TEXT NOT NULL)""")
+
+        now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
+        for tool_id in ("system.health", "memory.search", "memory.save"):
+            db.execute("INSERT OR IGNORE INTO installed_tools(tool_id,enabled,installed_at) VALUES(?,1,?)", (tool_id, now))
