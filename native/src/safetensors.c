@@ -35,12 +35,12 @@ static int number(parser *p, uint64_t *v) {
 }
 static int skip_value(parser *p, unsigned depth);
 static int skip_array(parser *p, unsigned depth) {
-    if(depth>32 || !take(p,'['))return 0; ws(p); if(take(p,']'))return 1;
+    if(depth>32 || !take(p,'[')) return 0;\n    ws(p);\n    if(take(p,']')) return 1;
     do { if(!skip_value(p,depth+1))return 0; ws(p); if(take(p,']'))return 1; } while(take(p,','));
     return 0;
 }
 static int skip_object(parser *p, unsigned depth) {
-    if(depth>32 || !take(p,'{'))return 0; ws(p); if(take(p,'}'))return 1;
+    if(depth>32 || !take(p,'{')) return 0;\n    ws(p);\n    if(take(p,'}')) return 1;
     do { if(!string_value(p,0,0) || !take(p,':') || !skip_value(p,depth+1))return 0; ws(p); if(take(p,'}'))return 1; } while(take(p,','));
     return 0;
 }
@@ -88,7 +88,7 @@ static int parse_tensor(parser *p, const char *name, uint64_t data_size, nsee_st
 }
 int nsee_safetensors_parse(const uint8_t *header, size_t header_size, uint64_t data_size,
                            nsee_st_tensor *entries, size_t capacity, size_t *count) {
-    parser p; size_t n=0,i,j; char key[NSEE_ST_MAX_NAME];
+    parser p; size_t n=0,j; char key[NSEE_ST_MAX_NAME];
     if(!header||!entries||!count||header_size==0||header_size>NSEE_ST_MAX_HEADER||capacity==0)return 0;
     p.p=header;p.n=header_size;p.i=0; if(!take(&p,'{'))return 0; ws(&p);
     if(take(&p,'}'))return 0;
