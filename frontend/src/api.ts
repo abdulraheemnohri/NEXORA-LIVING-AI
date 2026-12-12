@@ -43,6 +43,17 @@ const post = (path: string, body?: unknown) => request<never>(path, { method: "P
 const put = (path: string, body: unknown) => request<never>(path, { method: "PUT", body: JSON.stringify(body) });
 export const api = {
   health: () => request<Health>("/api/health"),
+  providers: () => request<{selected_provider: string; items: ProviderItem[]; security: string}>("/api/providers"),
+  selectProvider: (provider: string) => post("/api/providers/select", {provider}),
+  testProvider: () => post("/api/providers/test"),
+  capabilityTools: () => request<{items: CapabilityTool[]}>("/api/capabilities/tools"),
+  installTool: (id: string, enabled = true) => post(`/api/capabilities/tools/${encodeURIComponent(id)}/install`, {enabled}),
+  uninstallTool: (id: string) => request<{id: string; uninstalled: boolean}>(`/api/capabilities/tools/${encodeURIComponent(id)}`, {method: "DELETE"}),
+  capabilitySkills: () => request<{items: CapabilitySkill[]}>("/api/capabilities/skills"),
+  installSkill: (id: string, enabled = true) => post(`/api/capabilities/skills/${encodeURIComponent(id)}/install`, {enabled}),
+  uninstallSkill: (id: string) => request<{id: string; uninstalled: boolean}>(`/api/capabilities/skills/${encodeURIComponent(id)}`, {method: "DELETE"}),
+  runCapabilitySkill: (id: string, prompt: string) => post(`/api/capabilities/skills/${encodeURIComponent(id)}/run`, {prompt}),
+
   conversations: () => request<{ items: Conversation[] }>("/api/conversations"),
   conversation: (id: string) => request<{ conversation_id: string; messages: Message[] }>(`/api/conversations/${encodeURIComponent(id)}`),
   chat: (message: string, conversationId: string) =>
@@ -89,3 +100,7 @@ export type HardwareInventory = {
   execution: { runtime: string; portable_cpu_reference: string; native_model_inference: string; llama_cpp: string; qualcomm_qnn: string };
   honesty: string;
 };
+
+export type ProviderItem = { id: string; name: string; api: string; state: string; selected: boolean; model: string; capabilities: string[]; integrated_capabilities: string[]; pending_capabilities: string[]; note: string; credential_env?: string };
+export type CapabilityTool = { id: string; name: string; description: string; risk: string; implemented: boolean; installable: boolean; installed: boolean; enabled: boolean; source: string };
+export type CapabilitySkill = { id: string; name: string; description: string; tools: string[]; status: string; installed: boolean; enabled: boolean };
