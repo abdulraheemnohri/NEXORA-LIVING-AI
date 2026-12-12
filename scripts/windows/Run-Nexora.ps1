@@ -17,11 +17,16 @@ $FrontendProcess = $null
 $PID | Set-Content (Join-Path $Runtime "supervisor.pid")
 
 function Write-State {
-    @{ supervisor = $PID
-       backend = if ($BackendProcess) { $BackendProcess.Id } else { $null }
-       frontend = if ($FrontendProcess) { $FrontendProcess.Id } else { $null }
-       updated_at = (Get-Date).ToString("o") } |
-       ConvertTo-Json | Set-Content $Manifest
+    $backendPid = $null
+    $frontendPid = $null
+    if ($BackendProcess) { $backendPid = $BackendProcess.Id }
+    if ($FrontendProcess) { $frontendPid = $FrontendProcess.Id }
+    @{
+        supervisor = $PID
+        backend = $backendPid
+        frontend = $frontendPid
+        updated_at = (Get-Date).ToString("o")
+    } | ConvertTo-Json | Set-Content $Manifest
 }
 function Start-Backend {
     if (-not (Test-Path $Python)) { throw "Virtual environment missing. Run Install-Nexora.ps1." }
