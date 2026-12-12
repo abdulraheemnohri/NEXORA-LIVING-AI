@@ -185,10 +185,27 @@ def validate_skill_steps(steps):
         if not isinstance(params, dict):
             errors.append(f"Step {index + 1}: parameters must be an object")
             continue
-        if action == "memory.save" and not str(params.get("content", "")).strip():
-            errors.append(f"Step {index + 1}: memory.save requires parameters.content")
-        if action == "memory.search" and not str(params.get("query", "")).strip():
-            errors.append(f"Step {index + 1}: memory.search requires parameters.query")
+        if action == "memory.save":
+            content = str(params.get("content", "")).strip()
+            tags = params.get("tags", [])
+            if not content:
+                errors.append(f"Step {index + 1}: memory.save requires parameters.content")
+            if len(content) > 12000:
+                errors.append(f"Step {index + 1}: memory.save content exceeds 12000 characters")
+            if not isinstance(tags, list) or len(tags) > 20:
+                errors.append(f"Step {index + 1}: memory.save tags must be a list of at most 20 items")
+        if action == "memory.search":
+            query = str(params.get("query", "")).strip()
+            if not query:
+                errors.append(f"Step {index + 1}: memory.search requires parameters.query")
+            if len(query) > 200:
+                errors.append(f"Step {index + 1}: memory.search query exceeds 200 characters")
+            try:
+                limit = int(params.get("limit", 10))
+                if not 1 <= limit <= 50:
+                    raise ValueError
+            except (TypeError, ValueError):
+                errors.append(f"Step {index + 1}: memory.search limit must be between 1 and 50")
     return errors
 
 
