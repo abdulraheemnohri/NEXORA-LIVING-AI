@@ -265,3 +265,123 @@ def system_metrics():
     except (OSError, ValueError):
         pass
     return {"platform": platform.platform(), "python": platform.python_version(), "uptime_seconds": round(time.monotonic()), "disk": {"total_gb": round(total / 1024**3, 2), "used_gb": round(used / 1024**3, 2), "free_gb": round(free / 1024**3, 2)}, "memory": memory, "gpu": "not-detected"}
+
+
+class ProviderSelection(BaseModel):
+    provider: str = Field(min_length=1, max_length=32)
+
+
+class CapabilityInstall(BaseModel):
+    enabled: bool = True
+
+
+class SkillRunInput(BaseModel):
+    prompt: str = Field(min_length=1, max_length=12000)
+
+
+@router.get("/providers")
+def providers():
+    from .provider_runtime import provider_status
+    return provider_status()
+
+
+@router.post("/providers/select")
+def provider_select(item: ProviderSelection):
+    from .provider_runtime import select_provider
+    try:
+        selected = select_provider(item.provider)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"selected_provider": selected}
+
+
+@router.post("/providers/test")
+async def provider_test():
+    try:
+        answer, model, mode = await generate([
+            {"role": "system", "content": "Reply with a short provider connectivity confirmation."},
+            {"role": "user", "content": "Reply exactly: NEXORA provider connection OK."},
+        ])
+    except Exception as exc:
+        raise HTTPException(502, f"Provider request failed: {str(exc)[:500]}") from exc
+    if mode in {"setup", "needs-credentials", "needs-model", "unavailable"}:
+        raise HTTPException(409, answer)
+    return {"ok": True, "provider": mode, "model": model, "response": answer}
+
+
+@router.get("/capabilities")
+def capabilities():
+    from .provider_runtime import provider_status, tool_catalog, skill_catalog
+    return {"providers": provider_status(), "tools": tool_catalog(), "skills": skill_catalog()}
+
+
+@router.get("/capabilities/tools")
+def capabilities_tools():
+    from .provider_runtime import tool_catalog
+    return {"items": tool_catalog()}
+
+
+@router.post("/capabilities/tools/{tool_id}/install")
+def capabilities_tool_install(tool_id: str, item: CapabilityInstall):
+    from .provider_runtime import install_tool
+    try:
+        return install_tool(tool_id, item.enabled)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.delete("/capabilities/tools/{tool_id}")
+def capabilities_tool_uninstall(tool_id: str):
+    from .provider_runtime import uninstall_tool
+    try:
+        return {"id": tool_id, "uninstalled": uninstall_tool(tool_id)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/capabilities/skills")
+def capabilities_skills():
+    from .provider_runtime import skill_catalog
+    return {"items": skill_catalog()}
+
+
+@router.post("/capabilities/skills/{skill_id}/install")
+def capabilities_skill_install(skill_id: str, item: CapabilityInstall):
+    from .provider_runtime import install_skill
+    try:
+        return install_skill(skill_id, item.enabled)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.delete("/capabilities/skills/{skill_id}")
+def capabilities_skill_uninstall(skill_id: str):
+    from .provider_runtime import uninstall_skill
+    try:
+        return {"id": skill_id, "uninstalled": uninstall_skill(skill_id)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/capabilities/skills/{skill_id}/run")
+async def capabilities_skill_run(skill_id: str, item: SkillRunInput):
+    from .provider_runtime import get_skill
+    skill = get_skill(skill_id)
+    if not skill:
+        raise HTTPException(404, "Skill not found")
+    if not skill["installed"] or not skill["enabled"]:
+        raise HTTPException(409, "Install and enable this skill before running it")
+    messages = [
+        {"role": "system", "content": (
+            "You are executing a user-requested NEXORA skill. "
+            "Skill: " + skill["name"] + ". " + skill["description"] +
+            " Use only registered tools. Never claim an action occurred without tool confirmation. "
+            "Ask for explicit approval before external, destructive, financial or privileged operations."
+        )},
+        {"role": "user", "content": item.prompt},
+    ]
+    try:
+        answer, model, mode = await generate(messages)
+    except Exception as exc:
+        raise HTTPException(502, f"Skill inference failed: {str(exc)[:500]}") from exc
+    return {"skill_id": skill_id, "status": mode, "model": model, "result": answer}
