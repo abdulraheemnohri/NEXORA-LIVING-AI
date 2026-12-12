@@ -10,7 +10,12 @@ The first specialized accelerator target is Qualcomm Hexagon v81 using custom DS
 
 NSEE is designed for heterogeneous CPU, GPU, NPU, DSP, matrix-engine and storage execution across mobile and PC silicon. A hardware backend is only marked verified after a named device/driver/firmware build passes real kernel tests.
 
-## AI provider and skills integration\n\n- [Provider capability matrix, Hermes integration and Gemma boundaries](docs/PROVIDER_CAPABILITY_MATRIX.md)\n- [Provider environment template](backend/.env.example)\n\n## NSEE V3 — Bare-Metal C
+## AI provider and skills integration
+
+- [Provider capability matrix, Hermes integration and Gemma boundaries](docs/PROVIDER_CAPABILITY_MATRIX.md)
+- [Provider environment template](backend/.env.example)
+
+## NSEE V3 — Bare-Metal C
 
 - [V3 native C runtime, MoE tile planner, DeltaNet reference and storage-DMA ABI](native/v3/README.md)
 
