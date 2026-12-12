@@ -16,6 +16,9 @@ export type LivingConfig = { enabled: boolean; active_hours_per_day: number; mai
 export type LivingTask = { id: number; title: string; instruction: string; action: string; parameters: Record<string, unknown>; status: string; result?: unknown; error?: string; created_at: string };
 export type LivingStatus = { system: string; operating: { state: string; local_time: string; timezone: string; active_hours_per_day: number; maintenance_start: string; maintenance_minutes: number }; worker: { enabled: boolean; last_heartbeat: string | null }; queue: Record<string, number>; safe_actions: string[]; inference: string };
 
+
+export type LivingSkill = { id: number; name: string; description: string; definition: {action: string; parameters: Record<string, unknown>}[]; status: string; test_report?: {passed: boolean; executed: boolean; errors: string[]} };
+
 const DEFAULT_API = "http://127.0.0.1:8000";
 export function getApiBase(): string {
   const saved = localStorage.getItem("nexora.apiBase");
@@ -71,6 +74,12 @@ export const api = {
   decideLivingTask: (id: number, decision: "approved" | "rejected") => post(`/api/living/tasks/${id}/decision?decision=${decision}`),
   cancelLivingTask: (id: number) => post(`/api/living/tasks/${id}/cancel`),
   retryLivingTask: (id: number) => post(`/api/living/tasks/${id}/retry`),
+  livingSkills: () => request<{ items: LivingSkill[] }>("/api/living/skills"),
+  createLivingSkill: (skill: {name: string; description: string; steps: LivingSkill["definition"]}) => request<LivingSkill>("/api/living/skills", {method: "POST", body: JSON.stringify(skill)}),
+  testLivingSkill: (id: number) => post(`/api/living/skills/${id}/test`),
+  decideLivingSkill: (id: number, decision: "approved" | "rejected") => post(`/api/living/skills/${id}/decision?decision=${decision}`),
+  activateLivingSkill: (id: number) => post(`/api/living/skills/${id}/activate`),
+  runLivingSkill: (id: number) => post(`/api/living/skills/${id}/run`),
 };
 
 export type HardwareInventory = {
