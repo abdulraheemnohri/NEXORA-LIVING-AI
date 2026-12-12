@@ -1,18 +1,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity, Brain, Check, ChevronRight, CircleHelp, Cpu, Database, Heart,
+  Activity, Brain, Check, ChevronRight, CircleHelp, Cpu, Database, Heart, GitBranch,
   MessageSquare, Plus, RefreshCw, Send, Settings, ShieldCheck, Sparkles,
   Wifi, WifiOff, X, Menu, Server, Clock3, HardDrive, LockKeyhole, ExternalLink
 } from "lucide-react";
 import { api, getApiBase, setApiBase, type Conversation, type Message } from "./api";
+import ControlCenter from "./ControlCenter";
 
-type Page = "chat" | "intelligence" | "memory" | "health" | "permissions" | "settings";
+type Page = "chat" | "intelligence" | "memory" | "health" | "permissions" | "settings" | "operations";
 const nav: { id: Page; label: string; icon: typeof MessageSquare }[] = [
   { id: "chat", label: "Conversation", icon: MessageSquare },
   { id: "intelligence", label: "Intelligence", icon: Brain },
   { id: "memory", label: "Memory", icon: Heart },
   { id: "health", label: "System health", icon: Activity },
   { id: "permissions", label: "Permissions", icon: ShieldCheck },
+  { id: "operations", label: "AI operations", icon: GitBranch },
   { id: "settings", label: "Settings", icon: Settings },
 ];
 const newId = () => `chat-${Date.now().toString(36)}`;
@@ -144,6 +146,7 @@ export default function App() {
 
         {page === "permissions" && <section className="content-page"><div className="page-intro"><div className="section-icon"><ShieldCheck size={22}/></div><div><h2>Privacy & permissions</h2><p>Understand what the current implementation can access.</p></div></div><div className="privacy-banner"><LockKeyhole size={22}/><div><b>Local-first by default</b><p>The backend is configured to bind to localhost. Keep it private until authentication and transport security are implemented.</p></div></div><div className="panel"><h3>Current access policy</h3><Capability name="Read and write chat history in local SQLite" state="Available"/><Capability name="Send prompts to configured model endpoint" state="Available"/><Capability name="Execute arbitrary operating-system commands" state="Blocked"/><Capability name="Access contacts, SMS or device files" state="Not connected"/><Capability name="Remote user accounts and roles" state="Not implemented"/><Capability name="Approval workflow for agent actions" state="Not implemented"/></div><div className="panel"><h3>Security recommendations</h3><ul className="plain-list"><li>Do not expose port 8000 to the public internet.</li><li>Use a trusted local network when connecting an Android device.</li><li>Do not put provider API keys in React environment variables or browser code.</li><li>Add backend authentication, audit logging and explicit approval gates before enabling remote agents.</li></ul></div></section>}
 
+        {page === "operations" && <ControlCenter/>}
         {page === "settings" && <section className="content-page"><div className="page-intro"><div className="section-icon"><Settings size={22}/></div><div><h2>Workspace settings</h2><p>Configure how this browser connects to your Living AI backend.</p></div></div><div className="panel settings-panel"><label htmlFor="api-url">Backend API URL</label><input id="api-url" value={apiBase} onChange={event => setApiBaseState(event.target.value)} placeholder="http://127.0.0.1:8000"/><small>Default for a browser running on the same Linux machine. For Android or another device, use a reachable LAN address and configure backend CORS and binding securely.</small><button className="primary-button" onClick={() => void saveSettings()} disabled={saving || !apiBase.trim()}>{saving ? "Checking…" : "Save & test connection"}</button></div><div className="panel"><h3>About this workspace</h3><Capability name="Frontend" state="React + TypeScript + Vite"/><Capability name="Backend" state="FastAPI + Python"/><Capability name="Conversation storage" state="SQLite"/><Capability name="Authentication" state="Not implemented"/><a className="docs-link" href={`${getApiBase()}/docs`} target="_blank" rel="noreferrer">Open API documentation <ExternalLink size={14}/></a></div></section>}
         <footer className="app-footer"><span><ShieldCheck size={14}/> Private by design · Local-first</span><span> NEXORA LIVING AI</span></footer>
       </main>
