@@ -117,3 +117,13 @@ def test_skill_growth_requires_test_approval_and_activation():
         assert len(queued.json()["task_ids"]) == 2
         assert all(x["status"] == "queued" for x in client.get("/api/living/tasks").json()["items"]
                    if x["id"] in queued.json()["task_ids"])
+
+
+def test_daily_maintenance_checks_sqlite_integrity():
+    from app.living import run_maintenance_once
+    with TestClient(app):
+        result = run_maintenance_once(force=True)
+        assert result["status"] == "completed"
+        assert result["details"]["sqlite_integrity_check"] == "ok"
+        again = run_maintenance_once(force=True)
+        assert again["id"] == result["id"]
