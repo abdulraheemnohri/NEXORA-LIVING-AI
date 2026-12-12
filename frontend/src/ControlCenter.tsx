@@ -187,8 +187,8 @@ function Models(){
  {model&&<><div className="capability"><span>Inference runtime</span><b>{model.runtime}</b></div><div className="capability"><span>Execution status</span><span className="tag warning">{model.inference_status||"not-integrated"}</span></div><p className="muted-note">{model.note}</p></>}
  <div className="model-catalog">{model?.catalog?.map(m=><div className="model-card" key={m.id}>
  <div className="model-card-head"><div><b>{m.name}</b><small>{m.repo_id}</small></div><span className="tag neutral">{m.parameters}</span></div>
- <div className="model-meta"><span>{m.task}</span><span>{m.architecture}</span><span>{m.license}</span></div>
- <p>{m.description}</p><small>Languages: {m.languages.join(", ")}</small>
+ <div className="model-meta"><span>{m.task}</span><span>{m.architecture}</span><span>{m.license}</span>{m.context&&<span>{m.context} context</span>}</div>{m.modalities&&<small>Modalities: {m.modalities.join(", ")}</small>}
+ <p>{m.description}</p><small>Languages: {m.languages.join(", ")}</small>{m.hardware_note&&<p className="muted-note">{m.hardware_note}</p>}
  <div className="model-card-foot"><span className={m.download.status==="downloaded-not-executable"?"tag success":m.download.status==="failed"?"tag warning":"tag neutral"}>{m.download.status||"not-downloaded"}</span>
  {m.download_allowed?<button className="mini-button" disabled={busy===m.id||m.download.status==="downloading"||m.download.status==="downloaded-not-executable"} onClick={()=>void download(m.id)}><Download size={14}/>{busy===m.id?"Queueing…":m.download.status==="downloaded-not-executable"?"Downloaded":m.download.status==="downloading"?"Downloading":"Download"}</button>:<span className="tag warning">{m.gated?"Gated access":"License review"}</span>}
  </div>
