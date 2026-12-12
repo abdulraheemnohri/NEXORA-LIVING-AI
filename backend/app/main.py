@@ -1,4 +1,6 @@
 from fastapi import FastAPI, HTTPException
+from contextlib import asynccontextmanager
+import asyncio
 from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
 from .database import init_db
@@ -9,7 +11,24 @@ from .control import router as control_router
 from .living import router as living_router, worker_loop, recover_interrupted_tasks
 import asyncio
 
-app = FastAPI(title=settings.app_name, version="0.3.0")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    init_db()
+    recover_interrupted_tasks()
+    app.state.living_worker = asyncio.create_task(worker_loop())
+    try:
+        yield
+    finally:
+        worker = getattr(app.state, "living_worker", None)
+        if worker:
+            worker.cancel()
+            try:
+                await worker
+            except asyncio.CancelledError:
+                pass
+
+
+app = FastAPI(title=settings.app_name, version="0.3.0", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
@@ -19,23 +38,6 @@ app.add_middleware(
 )
 app.include_router(control_router)
 app.include_router(living_router)
-
-
-@app.on_event("startup")
-def startup():
-    init_db()
-    app.state.living_worker = asyncio.create_task(worker_loop())
-
-
-@app.on_event("shutdown")
-async def shutdown():
-    worker = getattr(app.state, "living_worker", None)
-    if worker:
-        worker.cancel()
-        try:
-            await worker
-        except asyncio.CancelledError:
-            pass
 
 
 @app.get("/api/health")
