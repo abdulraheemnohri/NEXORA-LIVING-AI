@@ -63,6 +63,13 @@ PROVIDERS = {
     },
 }
 
+HERMES_TOOLSETS = [
+    "web", "search", "terminal", "file", "browser", "vision", "image_gen", "skills",
+    "tts", "todo", "memory", "session_search", "cronjob", "code_execution",
+    "delegation", "clarify", "messaging", "discord", "discord_admin", "safe",
+    "debugging", "moa", "kanban", "video", "computer_use",
+]
+
 SAFE_TOOLS = {
     "system.health": {"name": "System health", "description": "Read NEXORA service health.", "risk": "read", "implemented": True},
     "memory.search": {"name": "Search memory", "description": "Search saved NEXORA knowledge.", "risk": "read", "implemented": True},
@@ -131,6 +138,7 @@ def provider_status() -> dict[str, Any]:
             "credential_env": spec.get("key_env"),
         })
     return {"selected_provider": selected, "items": items,
+            "hermes_toolsets": HERMES_TOOLSETS,
             "security": "API keys are read from environment variables and are never returned by this endpoint."}
 
 
@@ -166,6 +174,32 @@ def tool_catalog() -> list[dict[str, Any]]:
     items.extend({"id": i, "name": n, "description": d, "risk": "requires-runtime-and-approval",
                   "implemented": False, "installable": False, "installed": False, "enabled": False, "source": source}
                  for i, n, d, source in future)
+    for tool_id, title, description in [
+        ("web_search", "Hermes web search", "Search the web through the Hermes web toolset."),
+        ("web_extract", "Hermes web extract", "Extract page content through Hermes."),
+        ("terminal", "Hermes terminal", "Execute commands in a configured Hermes terminal backend."),
+        ("process_manage", "Hermes process manager", "Inspect and manage terminal processes."),
+        ("read_file", "Hermes file reader", "Read files through Hermes file permissions."),
+        ("patch", "Hermes file patch", "Apply file patches through Hermes."),
+        ("browser_exec", "Hermes browser automation", "Automate Chromium using the Hermes browser tool."),
+        ("browser_cdp", "Hermes Chrome DevTools", "Use the configured Chrome DevTools Protocol session."),
+        ("browser_dialog", "Hermes browser dialogs", "Handle browser alert, confirm and prompt dialogs."),
+        ("browser_vault", "Hermes browser vault", "Use saved browser credentials only after user unlock/consent."),
+        ("vision_analyze", "Hermes vision", "Analyze image inputs."),
+        ("image_generate", "Hermes image generation", "Generate images using a configured image provider."),
+        ("text_to_speech", "Hermes text to speech", "Generate speech using a configured TTS provider."),
+        ("execute_code", "Hermes code execution", "Run code through a configured isolated execution backend."),
+        ("delegate_task", "Hermes subagent delegation", "Delegate work to isolated subagents."),
+        ("memory", "Hermes persistent memory", "Read and write Hermes memory."),
+        ("session_search", "Hermes session search", "Search prior Hermes sessions."),
+        ("cronjob_manage", "Hermes scheduled jobs", "Create and manage scheduled Hermes tasks."),
+        ("computer_use", "Hermes computer use", "Operate a configured desktop session."),
+        ("video_analyze", "Hermes video analysis", "Analyze video content."),
+        ("x_search", "Hermes X search", "Search X with the required provider credentials."),
+    ]:
+        items.append({"id": "hermes." + tool_id, "name": title, "description": description,
+                      "risk": "hermes-runtime-required", "implemented": False, "installable": False,
+                      "installed": False, "enabled": False, "source": "hermes-agent"})
     return items
 
 
