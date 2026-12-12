@@ -6,6 +6,8 @@ from .schemas import ChatRequest, ChatResponse
 from .memory import add_message, recent_messages, list_conversations
 from .brain import generate
 from .control import router as control_router
+from .living import router as living_router, worker_loop
+import asyncio
 
 app = FastAPI(title=settings.app_name, version="0.3.0")
 app.add_middleware(
@@ -16,11 +18,24 @@ app.add_middleware(
     allow_headers=["Content-Type"],
 )
 app.include_router(control_router)
+app.include_router(living_router)
 
 
 @app.on_event("startup")
 def startup():
     init_db()
+    app.state.living_worker = asyncio.create_task(worker_loop())
+
+
+@app.on_event("shutdown")
+async def shutdown():
+    worker = getattr(app.state, "living_worker", None)
+    if worker:
+        worker.cancel()
+        try:
+            await worker
+        except asyncio.CancelledError:
+            pass
 
 
 @app.get("/api/health")
