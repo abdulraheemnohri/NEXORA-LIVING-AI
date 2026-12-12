@@ -1,7 +1,14 @@
-export type Health = { status: string; service: string };
+export type Health = { status: string; service: string; version?: string };
 export type Message = { role: "user" | "assistant"; content: string };
 export type Conversation = { conversation_id: string; updated_at: string; message_count: number };
 export type ChatResult = { conversation_id: string; response: string; model: string; mode: string };
+export type MemoryItem = { id: number; kind: string; content: string; tags: string; created_at: string; updated_at: string };
+export type Agent = { id: number; name: string; instructions: string; enabled: number };
+export type AgentTask = { id: number; agent_id: number; agent_name: string; prompt: string; status: string; result?: string; model?: string };
+export type Workflow = { id: number; name: string; description: string; steps: { action: string; query?: string; prompt?: string }[] };
+export type Approval = { id: number; title: string; details: string; status: string; created_at: string };
+export type ModelStatus = { configured: boolean; model: string; base_url: string | null; runtime: string; download_manager: string; note: string };
+export type Metrics = { platform: string; python: string; uptime_seconds: number; disk: { total_gb: number; used_gb: number; free_gb: number }; memory: { total_mb: number; available_mb: number } | null; gpu: string };
 
 const DEFAULT_API = "http://127.0.0.1:8000";
 export function getApiBase(): string {
@@ -23,10 +30,28 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   return payload as T;
 }
+const post = (path: string, body?: unknown) => request<never>(path, { method: "POST", body: JSON.stringify(body ?? {}) });
 export const api = {
   health: () => request<Health>("/api/health"),
   conversations: () => request<{ items: Conversation[] }>("/api/conversations"),
   conversation: (id: string) => request<{ conversation_id: string; messages: Message[] }>(`/api/conversations/${encodeURIComponent(id)}`),
   chat: (message: string, conversationId: string) =>
     request<ChatResult>("/api/chat", { method: "POST", body: JSON.stringify({ message, conversation_id: conversationId }) }),
+  memories: (q = "") => request<{ items: MemoryItem[] }>(`/api/memory?q=${encodeURIComponent(q)}`),
+  addMemory: (content: string, kind = "note") => post("/api/memory", { content, kind }),
+  deleteMemory: (id: number) => request<{ deleted: boolean }>(`/api/memory/${id}`, { method: "DELETE" }),
+  agents: () => request<{ items: Agent[] }>("/api/agents"),
+  addAgent: (name: string, instructions: string) => post("/api/agents", { name, instructions, enabled: true }),
+  tasks: () => request<{ items: AgentTask[] }>("/api/agent-tasks"),
+  runAgent: (agent_id: number, prompt: string) => post("/api/agent-tasks", { agent_id, prompt }),
+  workflows: () => request<{ items: Workflow[] }>("/api/workflows"),
+  addWorkflow: (name: string, description: string, steps: Workflow["steps"]) => post("/api/workflows", { name, description, steps }),
+  runWorkflow: (id: number) => post(`/api/workflows/${id}/run`),
+  deleteWorkflow: (id: number) => request<{ deleted: boolean }>(`/api/workflows/${id}`, { method: "DELETE" }),
+  approvals: () => request<{ items: Approval[] }>("/api/approvals"),
+  addApproval: (title: string, details: string) => post("/api/approvals", { title, details }),
+  decideApproval: (id: number, decision: "approved" | "rejected") => post(`/api/approvals/${id}/decision?decision=${decision}`),
+  model: () => request<ModelStatus>("/api/models"),
+  testModel: () => post("/api/models/test"),
+  metrics: () => request<Metrics>("/api/system/metrics"),
 };

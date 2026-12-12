@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "NEXORA Living AI Browser Companion",
+  "version": "0.1.0",
+  "description": "User-triggered browser companion for NEXORA Living AI.",
+  "permissions": ["activeTab", "tabs"],
+  "action": { "default_popup": "popup.html", "default_title": "NEXORA Browser Companion" }
+}
