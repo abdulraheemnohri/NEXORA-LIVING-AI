@@ -210,21 +210,45 @@ def hardware():
 
 @router.get("/models")
 def model_status():
+    from .model_manager import catalog, download_status
     return {
         "configured": False,
         "model": "not-loaded",
         "base_url": None,
         "runtime": "NSEE native C runtime",
-        "download_manager": "not-implemented",
-        "note": "Portable C reference operators are available in source. Full model graph execution and hardware-specific backends are not integrated yet. llama.cpp and Qualcomm QNN are excluded.",
+        "download_manager": "huggingface-hub",
+        "note": "Hugging Face mini models can be catalogued and explicitly downloaded. Model execution remains disabled until the matching NSEE architecture adapter and device kernels pass validation.",
         "inference_status": "not-integrated",
+        "catalog": catalog()["items"],
+        "downloads": download_status()["items"],
     }
+
+@router.post("/models/{model_id}/download")
+def start_model_download(model_id: str, background_tasks: __import__("fastapi").BackgroundTasks):
+    from .model_catalog import MODELS
+    from .model_manager import download_model, download_status
+    if model_id not in MODELS:
+        raise HTTPException(404, "Model is not in the curated Hugging Face catalog")
+    model = MODELS[model_id]
+    if not model["download_allowed"]:
+        reason = "Hugging Face access is gated; accept its terms and use HF_TOKEN." if model["gated"] else "License terms require review before download."
+        raise HTTPException(403, reason)
+    current = download_status()["items"].get(model_id, {})
+    if current.get("status") == "downloading":
+        return {"model_id": model_id, "status": "downloading"}
+    background_tasks.add_task(download_model, model_id)
+    return {"model_id": model_id, "status": "queued", "execution": "not-supported-yet"}
+
+@router.get("/models/downloads")
+def model_downloads():
+    from .model_manager import download_status
+    return download_status()
 
 @router.post("/models/test")
 def test_model():
     raise HTTPException(
         409,
-        "NSEE model inference is not integrated yet. Build and validate a native backend before loading models.",
+        "NSEE model inference is not integrated yet. Downloaded weights are not executable until their native architecture adapter is implemented and validated.",
     )
 
 @router.get("/system/metrics")
