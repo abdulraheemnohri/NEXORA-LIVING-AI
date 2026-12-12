@@ -9,7 +9,7 @@ python -m venv .venv
 # Linux: source .venv/bin/activate
 pip install -r requirements.txt
 ```
-Copy `.env.example` to `.env`, generate a random token, and set it as `LIVING_AGENT_TOKEN`. Add app names and exact executable paths to `LIVING_ALLOWED_APPS` as JSON, e.g. `{"notepad":"C:/Windows/System32/notepad.exe"}`. Load the environment variables before launching:
+Copy `.env.example` to `.env`, generate a random token, and set it as `LIVING_AGENT_TOKEN`. Add app names and exact executable paths to `LIVING_ALLOWED_APPS` as JSON, e.g. `{"notepad":"C:/Windows/System32/notepad.exe"}`. The agent loads this .env file automatically:
 ```bash
 uvicorn app:app --host 127.0.0.1 --port 8765
 ```
