@@ -28,3 +28,9 @@ def init_db():
             id INTEGER PRIMARY KEY CHECK(id=1),last_heartbeat TEXT NOT NULL,state TEXT NOT NULL,updated_at TEXT NOT NULL)""")
         db.execute("""CREATE TABLE IF NOT EXISTS living_audit(
             id INTEGER PRIMARY KEY AUTOINCREMENT,event TEXT NOT NULL,task_id INTEGER,detail TEXT NOT NULL,created_at TEXT NOT NULL)""")
+
+        db.execute("""CREATE TABLE IF NOT EXISTS living_skills(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,description TEXT NOT NULL,
+            definition TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'draft',version INTEGER NOT NULL DEFAULT 1,
+            test_report TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)""")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_living_skills_status ON living_skills(status,id)")
