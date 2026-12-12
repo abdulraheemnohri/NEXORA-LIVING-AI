@@ -11,7 +11,7 @@ import time
 import urllib.request
 from datetime import datetime, timezone
 from typing import Any
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, BackgroundTasks
 from pydantic import BaseModel, Field
 from .database import connect
 from .config import settings
@@ -203,23 +203,56 @@ def decide_approval(approval_id: int, decision: str):
         raise HTTPException(404, "Pending approval not found")
     return _one("SELECT * FROM approvals WHERE id=?", (approval_id,))
 
+@router.get("/hardware")
+def hardware():
+    from .hardware import hardware_inventory
+    return hardware_inventory()
+
 @router.get("/models")
 def model_status():
-    return {"configured": bool(settings.llm_base_url), "model": settings.llm_model or "not-configured", "base_url": settings.llm_base_url or None, "runtime": "OpenAI-compatible", "download_manager": "not-implemented", "note": "Models are configured externally; this API does not download model files."}
+    from .model_manager import catalog, download_status
+    return {
+        "configured": False,
+        "model": "not-loaded",
+        "base_url": None,
+        "runtime": "NSEE native C runtime",
+        "download_manager": "huggingface-hub",
+        "note": "Hugging Face mini models can be catalogued and explicitly downloaded. Model execution remains disabled until the matching NSEE architecture adapter and device kernels pass validation.",
+        "inference_status": "not-integrated",
+        "catalog": catalog()["items"],
+        "downloads": download_status()["items"],
+    }
+
+@router.post("/models/{model_id}/download")
+def start_model_download(model_id: str, background_tasks: BackgroundTasks):
+    from .model_catalog import MODELS
+    from .model_manager import download_model, download_status, queue_download
+    if model_id not in MODELS:
+        raise HTTPException(404, "Model is not in the curated Hugging Face catalog")
+    model = MODELS[model_id]
+    if not model["download_allowed"]:
+        reason = "Hugging Face access is gated; accept its terms and use HF_TOKEN." if model["gated"] else "License terms require review before download."
+        raise HTTPException(403, reason)
+    current = download_status()["items"].get(model_id, {})
+    if current.get("status") == "downloading":
+        return {"model_id": model_id, "status": "downloading"}
+    queued = queue_download(model_id)
+    if queued.get("status") != "queued":
+        return {"model_id": model_id, **queued, "execution": "not-supported-yet"}
+    background_tasks.add_task(download_model, model_id)
+    return {"model_id": model_id, "status": "queued", "execution": "not-supported-yet"}
+
+@router.get("/models/downloads")
+def model_downloads():
+    from .model_manager import download_status
+    return download_status()
 
 @router.post("/models/test")
 def test_model():
-    if not settings.llm_base_url:
-        raise HTTPException(409, "Configure LLM_BASE_URL in backend/.env first")
-    base = settings.llm_base_url.rstrip("/")
-    if not base.endswith("/v1"):
-        base += "/v1"
-    try:
-        with urllib.request.urlopen(base + "/models", timeout=5) as response:
-            payload = json.loads(response.read(1024 * 1024))
-        return {"reachable": True, "models": payload.get("data", [])[:20]}
-    except Exception as exc:
-        raise HTTPException(502, "Configured model endpoint could not be reached") from exc
+    raise HTTPException(
+        409,
+        "NSEE model inference is not integrated yet. Downloaded weights are not executable until their native architecture adapter is implemented and validated.",
+    )
 
 @router.get("/system/metrics")
 def system_metrics():
@@ -232,3 +265,127 @@ def system_metrics():
     except (OSError, ValueError):
         pass
     return {"platform": platform.platform(), "python": platform.python_version(), "uptime_seconds": round(time.monotonic()), "disk": {"total_gb": round(total / 1024**3, 2), "used_gb": round(used / 1024**3, 2), "free_gb": round(free / 1024**3, 2)}, "memory": memory, "gpu": "not-detected"}
+
+
+class ProviderSelection(BaseModel):
+    provider: str = Field(min_length=1, max_length=32)
+
+
+class CapabilityInstall(BaseModel):
+    enabled: bool = True
+
+
+class SkillRunInput(BaseModel):
+    prompt: str = Field(min_length=1, max_length=12000)
+
+
+@router.get("/providers")
+def providers():
+    from .provider_runtime import provider_status
+    return provider_status()
+
+
+@router.post("/providers/select")
+def provider_select(item: ProviderSelection):
+    from .provider_runtime import select_provider
+    try:
+        selected = select_provider(item.provider)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    return {"selected_provider": selected}
+
+
+@router.post("/providers/test")
+async def provider_test():
+    try:
+        answer, model, mode = await generate([
+            {"role": "system", "content": "Reply with a short provider connectivity confirmation."},
+            {"role": "user", "content": "Reply exactly: NEXORA provider connection OK."},
+        ])
+    except Exception as exc:
+        raise HTTPException(502, f"Provider request failed: {str(exc)[:500]}") from exc
+    if mode in {"setup", "needs-credentials", "needs-model", "unavailable"}:
+        raise HTTPException(409, answer)
+    return {"ok": True, "provider": mode, "model": model, "response": answer}
+
+
+@router.get("/capabilities")
+def capabilities():
+    from .provider_runtime import provider_status, tool_catalog, skill_catalog
+    return {"providers": provider_status(), "tools": tool_catalog(), "skills": skill_catalog()}
+
+
+@router.get("/capabilities/tools")
+def capabilities_tools():
+    from .provider_runtime import tool_catalog
+    return {"items": tool_catalog()}
+
+
+@router.post("/capabilities/tools/{tool_id}/install")
+def capabilities_tool_install(tool_id: str, item: CapabilityInstall):
+    from .provider_runtime import install_tool
+    try:
+        return install_tool(tool_id, item.enabled)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.delete("/capabilities/tools/{tool_id}")
+def capabilities_tool_uninstall(tool_id: str):
+    from .provider_runtime import uninstall_tool
+    try:
+        return {"id": tool_id, "uninstalled": uninstall_tool(tool_id)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.get("/capabilities/skills")
+def capabilities_skills():
+    from .provider_runtime import skill_catalog
+    return {"items": skill_catalog()}
+
+
+@router.post("/capabilities/skills/{skill_id}/install")
+def capabilities_skill_install(skill_id: str, item: CapabilityInstall):
+    from .provider_runtime import install_skill
+    try:
+        return install_skill(skill_id, item.enabled)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.delete("/capabilities/skills/{skill_id}")
+def capabilities_skill_uninstall(skill_id: str):
+    from .provider_runtime import uninstall_skill
+    try:
+        return {"id": skill_id, "uninstalled": uninstall_skill(skill_id)}
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+@router.post("/capabilities/skills/{skill_id}/run")
+async def capabilities_skill_run(skill_id: str, item: SkillRunInput):
+    from .provider_runtime import get_skill
+    skill = get_skill(skill_id)
+    if not skill:
+        raise HTTPException(404, "Skill not found")
+    if not skill["installed"] or not skill["enabled"]:
+        raise HTTPException(409, "Install and enable this skill before running it")
+    messages = [
+        {"role": "system", "content": (
+            "You are executing a user-requested NEXORA skill. "
+            "Skill: " + skill["name"] + ". " + skill["description"] +
+            " Use only registered tools. Never claim an action occurred without tool confirmation. "
+            "Ask for explicit approval before external, destructive, financial or privileged operations."
+        )},
+        {"role": "user", "content": item.prompt},
+    ]
+    from .provider_runtime import set_tool_scope, reset_tool_scope
+    scope_token = set_tool_scope(skill["tools"])
+    try:
+        answer, model, mode = await generate(messages)
+    except Exception as exc:
+        raise HTTPException(502, f"Skill inference failed: {str(exc)[:500]}") from exc
+    finally:
+        reset_tool_scope(scope_token)
+    return {"skill_id": skill_id, "status": mode, "model": model, "result": answer}
