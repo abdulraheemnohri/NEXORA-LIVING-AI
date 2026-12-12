@@ -393,6 +393,45 @@ def process_next_task():
     return task_view(task["id"])
 
 
+
+def run_maintenance_once(force=False):
+    cfg = get_config()
+    state = operating_state(cfg)
+    if not force and state["state"] != "maintenance":
+        return None
+    try:
+        zone = ZoneInfo(cfg["timezone"])
+    except ZoneInfoNotFoundError:
+        zone = timezone.utc
+    day = datetime.now(zone).date().isoformat()
+    existing = one("SELECT * FROM living_maintenance WHERE maintenance_day=?", (day,))
+    if existing:
+        existing["details"] = json.loads(existing["details"])
+        return existing
+    started = now_utc()
+    try:
+        with connect() as db:
+            integrity = db.execute("PRAGMA quick_check").fetchone()[0]
+            db.execute("PRAGMA optimize")
+        status = "completed" if integrity == "ok" else "failed"
+        details = {"sqlite_integrity_check": integrity, "optimizations": ["PRAGMA optimize"],
+                   "task_execution_paused": True}
+    except Exception as exc:
+        status = "failed"
+        details = {"error": str(exc)[:1000]}
+    finished = now_utc()
+    with connect() as db:
+        db.execute(
+            "INSERT OR IGNORE INTO living_maintenance(maintenance_day,status,details,started_at,finished_at) VALUES(?,?,?,?,?)",
+            (day, status, json.dumps(details), started, finished),
+        )
+    audit("maintenance." + status, None, json.dumps(details))
+    item = one("SELECT * FROM living_maintenance WHERE maintenance_day=?", (day,))
+    if item:
+        item["details"] = json.loads(item["details"])
+    return item
+
+
 def heartbeat():
     state = operating_state()["state"]
     with connect() as db:
@@ -414,6 +453,7 @@ def status_payload():
         "queue": {key: counts.get(key, 0) for key in
                   ("queued", "awaiting_approval", "running", "completed", "failed", "interrupted", "cancelled")},
         "safe_actions": sorted(SAFE_ACTIONS),
+        "last_maintenance": one("SELECT maintenance_day,status,finished_at FROM living_maintenance ORDER BY id DESC LIMIT 1"),
         "inference": "unavailable-until-nsee-model-adapter-validation",
     }
 
@@ -422,7 +462,10 @@ async def worker_loop():
     while True:
         try:
             heartbeat()
-            process_next_task()
+            if operating_state()["state"] == "maintenance":
+                run_maintenance_once()
+            else:
+                process_next_task()
             interval = get_config()["poll_interval_seconds"]
         except Exception:
             interval = 5
@@ -509,6 +552,16 @@ def skills_activate(skill_id: int):
 @router.post("/skills/{skill_id}/run")
 def skills_run(skill_id: int):
     return run_skill(skill_id)
+
+
+
+@router.get("/maintenance")
+def maintenance_history(limit: int = 30):
+    items = rows("SELECT * FROM living_maintenance ORDER BY id DESC LIMIT ?",
+                 (max(1, min(limit, 100)),))
+    for item in items:
+        item["details"] = json.loads(item["details"])
+    return {"items": items}
 
 
 @router.get("/audit")
