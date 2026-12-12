@@ -144,7 +144,10 @@ def installed_tools() -> list[dict[str, Any]]:
 
 
 def tool_catalog() -> list[dict[str, Any]]:
-    items = [{"id": key, **value, "installable": True, "source": "builtin"}
+    with connect() as db:
+        installed = {r["tool_id"]: bool(r["enabled"]) for r in db.execute("SELECT tool_id,enabled FROM installed_tools").fetchall()}
+    items = [{"id": key, **value, "installable": True, "source": "builtin",
+              "installed": key in installed, "enabled": installed.get(key, False)}
              for key, value in SAFE_TOOLS.items()]
     future = [
         ("web.search", "Web search", "Search public web sources.", "provider-runtime"),
@@ -161,7 +164,7 @@ def tool_catalog() -> list[dict[str, Any]]:
         ("scheduler.manage", "Scheduled automation", "Create and manage recurring jobs.", "scheduler-runtime"),
     ]
     items.extend({"id": i, "name": n, "description": d, "risk": "requires-runtime-and-approval",
-                  "implemented": False, "installable": False, "source": source}
+                  "implemented": False, "installable": False, "installed": False, "enabled": False, "source": source}
                  for i, n, d, source in future)
     return items
 
@@ -185,6 +188,26 @@ def skill_catalog() -> list[dict[str, Any]]:
             for skill in SKILL_CATALOG]
 
 
+def get_skill(skill_id: str) -> dict[str, Any] | None:
+    return next((s for s in skill_catalog() if s["id"] == skill_id), None)
+
+
+def uninstall_tool(tool_id: str) -> bool:
+    if tool_id not in SAFE_TOOLS:
+        raise ValueError("Only registered built-in tools can be uninstalled.")
+    with connect() as db:
+        cur = db.execute("DELETE FROM installed_tools WHERE tool_id=?", (tool_id,))
+    return bool(cur.rowcount)
+
+
+def uninstall_skill(skill_id: str) -> bool:
+    if skill_id not in {s["id"] for s in SKILL_CATALOG}:
+        raise ValueError("Unknown skill.")
+    with connect() as db:
+        cur = db.execute("DELETE FROM installed_skills WHERE skill_id=?", (skill_id,))
+    return bool(cur.rowcount)
+
+
 def install_skill(skill_id: str, enabled: bool = True) -> dict[str, Any]:
     if skill_id not in {s["id"] for s in SKILL_CATALOG}:
         raise ValueError("Unknown skill. External skill bundles require review and a verified installer.")
@@ -196,6 +219,14 @@ def install_skill(skill_id: str, enabled: bool = True) -> dict[str, Any]:
 
 
 async def _run_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+    tool_id = {"system_health": "system.health", "memory_search": "memory.search",
+               "memory_save": "memory.save"}.get(name)
+    if not tool_id:
+        raise ValueError("Tool is not in the executable allow-list")
+    with connect() as db:
+        installed = db.execute("SELECT enabled FROM installed_tools WHERE tool_id=?", (tool_id,)).fetchone()
+    if not installed or not installed["enabled"]:
+        raise PermissionError(f"{tool_id} is not installed or is disabled by the user")
     if name == "system_health":
         return {"status": "ok", "service": settings.app_name}
     if name == "memory_search":
@@ -236,7 +267,7 @@ def _tool_schema(provider: str) -> list[dict[str, Any]]:
     ]
     if provider == "openai":
         return [{"type": "function", "name": d["name"], "description": d["description"],
-                 "parameters": d["parameters"], "strict": True} for d in defs]
+                 "parameters": d["parameters"], "strict": False} for d in defs]
     if provider == "anthropic":
         return [{"name": d["name"], "description": d["description"], "input_schema": d["parameters"]} for d in defs]
     return [{"functionDeclarations": [{"name": d["name"], "description": d["description"],
@@ -321,7 +352,7 @@ async def _gemini(messages: list[dict[str, str]], key: str, model: str) -> str:
             payload: dict[str, Any] = {"contents": turns, "tools": tools}
             if system:
                 payload["systemInstruction"] = {"parts": [{"text": system}]}
-            response = await client.post(url, params={"key": key}, json=payload)
+            response = await client.post(url, headers={"x-goog-api-key": key}, json=payload)
             response.raise_for_status()
             data = response.json()
             parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
