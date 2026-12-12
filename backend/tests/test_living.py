@@ -77,3 +77,43 @@ def test_interrupted_task_requires_explicit_retry():
         retried = client.post(f"/api/living/tasks/{task_id}/retry")
         assert retried.status_code == 200
         assert retried.json()["status"] == "queued"
+
+
+def test_skill_growth_requires_test_approval_and_activation():
+    with TestClient(app) as client:
+        client.put("/api/living/config", json={"enabled": False, "active_hours_per_day": 22,
+                   "maintenance_start": "02:00", "timezone": "Asia/Karachi",
+                   "poll_interval_seconds": 5})
+        unsafe = client.post("/api/living/skills", json={
+            "name": "Unsafe skill", "description": "Must be rejected",
+            "steps": [{"action": "shell.exec", "parameters": {"command": "whoami"}}]})
+        assert unsafe.status_code == 422
+
+        created = client.post("/api/living/skills", json={
+            "name": "Capture project lesson", "description": "Save a project note and check health.",
+            "steps": [
+                {"action": "memory.save", "parameters": {"content": "NEXORA skill pipeline test", "kind": "lesson"}},
+                {"action": "system.health", "parameters": {}}
+            ]})
+        assert created.status_code == 200
+        skill_id = created.json()["id"]
+        assert created.json()["status"] == "draft"
+        assert client.post(f"/api/living/skills/{skill_id}/activate").status_code == 409
+
+        tested = client.post(f"/api/living/skills/{skill_id}/test")
+        assert tested.status_code == 200
+        assert tested.json()["status"] == "tested"
+        assert tested.json()["test_report"]["passed"] is True
+        assert tested.json()["test_report"]["executed"] is False
+
+        approved = client.post(f"/api/living/skills/{skill_id}/decision",
+                               params={"decision": "approved"})
+        assert approved.json()["status"] == "approved"
+        active = client.post(f"/api/living/skills/{skill_id}/activate")
+        assert active.json()["status"] == "active"
+
+        queued = client.post(f"/api/living/skills/{skill_id}/run")
+        assert queued.status_code == 200
+        assert len(queued.json()["task_ids"]) == 2
+        assert all(x["status"] == "queued" for x in client.get("/api/living/tasks").json()["items"]
+                   if x["id"] in queued.json()["task_ids"])
