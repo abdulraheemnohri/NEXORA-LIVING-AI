@@ -22,6 +22,12 @@ _IGNORE_PATTERNS = ["*.bin", "*.pt", "*.pth", "*.ckpt", "*.gguf", "*.onnx", "*.p
 def catalog():
     with _lock:
         jobs = {key: dict(value) for key, value in _jobs.items()}
+    for key in MODELS:
+        if key not in jobs:
+            target = (_ROOT / key).resolve()
+            if _ROOT in target.parents and target.is_dir() and any(target.rglob("*.safetensors")):
+                jobs[key] = {"status": "downloaded-not-executable", "path": str(target),
+                             "note": "Local weights found. NSEE architecture loader is not available."}
     return {"items": list_models(jobs), "runtime": "NSEE", "execution_ready": False}
 
 
