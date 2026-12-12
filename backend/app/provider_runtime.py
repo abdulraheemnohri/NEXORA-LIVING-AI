@@ -79,6 +79,13 @@ SAFE_TOOLS = {
     "system.health": {"name": "System health", "description": "Read NEXORA service health.", "risk": "read", "implemented": True},
     "memory.search": {"name": "Search memory", "description": "Search saved NEXORA knowledge.", "risk": "read", "implemented": True},
     "memory.save": {"name": "Save memory", "description": "Save a knowledge note in local memory.", "risk": "write-local", "implemented": True},
+    "agents.list": {"name": "List agents", "description": "Read the local specialist-agent registry.", "risk": "read", "implemented": True},
+    "workflows.list": {"name": "List workflows", "description": "Read saved workflow definitions.", "risk": "read", "implemented": True},
+    "tasks.list": {"name": "List tasks", "description": "Read the persistent living task queue.", "risk": "read", "implemented": True},
+    "approvals.list": {"name": "List approvals", "description": "Read pending and historical approval requests.", "risk": "read", "implemented": True},
+    "models.list": {"name": "List models", "description": "Read the curated model catalog and download state.", "risk": "read", "implemented": True},
+    "skills.list": {"name": "List skills", "description": "Read installed built-in skill packs.", "risk": "read", "implemented": True},
+    "system.metrics": {"name": "System metrics", "description": "Read local platform and disk metrics.", "risk": "read", "implemented": True},
 }
 
 SKILL_CATALOG = [
@@ -279,7 +286,10 @@ def install_skill(skill_id: str, enabled: bool = True) -> dict[str, Any]:
 
 async def _run_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
     tool_id = {"system_health": "system.health", "memory_search": "memory.search",
-               "memory_save": "memory.save"}.get(name)
+               "memory_save": "memory.save", "agents_list": "agents.list",
+               "workflows_list": "workflows.list", "tasks_list": "tasks.list",
+               "approvals_list": "approvals.list", "models_list": "models.list",
+               "skills_list": "skills.list", "system_metrics": "system.metrics"}.get(name)
     if not tool_id:
         raise ValueError("Tool is not in the executable allow-list")
     with connect() as db:
@@ -309,20 +319,46 @@ async def _run_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
             cur = db.execute("INSERT INTO memories(kind,content,tags,created_at,updated_at) VALUES(?,?,?,?,?)",
                              (kind, content, json.dumps([str(t)[:60] for t in tags]), now, now))
         return {"saved": True, "id": cur.lastrowid}
+    if name == "agents_list":
+        with connect() as db:
+            rows = db.execute("SELECT id,name,instructions,enabled,created_at FROM agents ORDER BY id DESC LIMIT 50").fetchall()
+        return {"items": [dict(row) for row in rows]}
+    if name == "workflows_list":
+        with connect() as db:
+            rows = db.execute("SELECT id,name,description,enabled,created_at FROM workflows ORDER BY id DESC LIMIT 50").fetchall()
+        return {"items": [dict(row) for row in rows]}
+    if name == "tasks_list":
+        with connect() as db:
+            rows = db.execute("SELECT id,title,action,status,created_at,updated_at FROM living_tasks ORDER BY id DESC LIMIT 50").fetchall()
+        return {"items": [dict(row) for row in rows]}
+    if name == "approvals_list":
+        with connect() as db:
+            rows = db.execute("SELECT id,title,details,status,created_at,decided_at FROM approvals ORDER BY id DESC LIMIT 50").fetchall()
+        return {"items": [dict(row) for row in rows]}
+    if name == "models_list":
+        from .model_manager import catalog
+        return {"items": catalog()["items"]}
+    if name == "skills_list":
+        return {"items": skill_catalog()}
+    if name == "system_metrics":
+        usage = shutil.disk_usage(".")
+        return {"platform": os.name, "disk_total_bytes": usage.total,
+                "disk_free_bytes": usage.free, "disk_used_bytes": usage.used}
     raise ValueError("Tool is not in the executable allow-list")
 
 
 def _tool_schema(provider: str) -> list[dict[str, Any]]:
     defs = [
-        {"name": "system_health", "description": "Read NEXORA service health.", "parameters": {
-            "type": "object", "properties": {}, "required": [], "additionalProperties": False}},
-        {"name": "memory_search", "description": "Search saved NEXORA memories.", "parameters": {
-            "type": "object", "properties": {"query": {"type": "string"}, "limit": {"type": "integer"}},
-            "required": ["query"], "additionalProperties": False}},
-        {"name": "memory_save", "description": "Save a user-provided note in local NEXORA memory.", "parameters": {
-            "type": "object", "properties": {"content": {"type": "string"}, "kind": {"type": "string"},
-                                             "tags": {"type": "array", "items": {"type": "string"}}},
-            "required": ["content"], "additionalProperties": False}},
+        {"name": "system_health", "description": "Read NEXORA service health.", "parameters": {"type": "object", "properties": {}, "required": []}},
+        {"name": "memory_search", "description": "Search saved NEXORA memories.", "parameters": {"type": "object", "properties": {"query": {"type": "string"}, "limit": {"type": "integer"}}, "required": ["query"]}},
+        {"name": "memory_save", "description": "Save a user-provided note in local NEXORA memory.", "parameters": {"type": "object", "properties": {"content": {"type": "string"}, "kind": {"type": "string"}, "tags": {"type": "array", "items": {"type": "string"}}}, "required": ["content"]}},
+        {"name": "agents_list", "description": "List local specialist agents.", "parameters": {"type": "object", "properties": {}, "required": []}},
+        {"name": "workflows_list", "description": "List saved local workflows.", "parameters": {"type": "object", "properties": {}, "required": []}},
+        {"name": "tasks_list", "description": "List recent living-system tasks.", "parameters": {"type": "object", "properties": {}, "required": []}},
+        {"name": "approvals_list", "description": "List approval requests and decisions.", "parameters": {"type": "object", "properties": {}, "required": []}},
+        {"name": "models_list", "description": "List Hugging Face model catalog and download status.", "parameters": {"type": "object", "properties": {}, "required": []}},
+        {"name": "skills_list", "description": "List installed NEXORA skill packs.", "parameters": {"type": "object", "properties": {}, "required": []}},
+        {"name": "system_metrics", "description": "Read local platform and disk metrics.", "parameters": {"type": "object", "properties": {}, "required": []}},
     ]
     if provider == "openai":
         return [{"type": "function", "name": d["name"], "description": d["description"],
