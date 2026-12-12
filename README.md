@@ -13,6 +13,8 @@ NSEE is designed for heterogeneous CPU, GPU, NPU, DSP, matrix-engine and storage
 ## Architecture documentation
 
 - [Native Silicon Execution Engine](docs/NATIVE_SILICON_ENGINE.md)
+- [Hugging Face mini-model catalog and download manager](docs/HUGGING_FACE_MINI_MODELS.md)
+- [NSEE runtime implementation status](docs/NSEE_RUNTIME_STATUS.md)
 - [Mobile and PC Chip Support Matrix](docs/CHIP_SUPPORT_MATRIX.md)
 - [Hexagon v81 and Qwen4 Kernel Plan](docs/HEXAGON_V81_QWEN4_KERNEL_PLAN.md)
 - [Native backend C ABI](native/include/nsee_backend.h)
