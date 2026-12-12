@@ -203,23 +203,29 @@ def decide_approval(approval_id: int, decision: str):
         raise HTTPException(404, "Pending approval not found")
     return _one("SELECT * FROM approvals WHERE id=?", (approval_id,))
 
+@router.get("/hardware")
+def hardware():
+    from .hardware import hardware_inventory
+    return hardware_inventory()
+
 @router.get("/models")
 def model_status():
-    return {"configured": bool(settings.llm_base_url), "model": settings.llm_model or "not-configured", "base_url": settings.llm_base_url or None, "runtime": "OpenAI-compatible", "download_manager": "not-implemented", "note": "Models are configured externally; this API does not download model files."}
+    return {
+        "configured": False,
+        "model": "not-loaded",
+        "base_url": None,
+        "runtime": "NSEE native C runtime",
+        "download_manager": "not-implemented",
+        "note": "Portable C reference operators are available in source. Full model graph execution and hardware-specific backends are not integrated yet. llama.cpp and Qualcomm QNN are excluded.",
+        "inference_status": "not-integrated",
+    }
 
 @router.post("/models/test")
 def test_model():
-    if not settings.llm_base_url:
-        raise HTTPException(409, "Configure LLM_BASE_URL in backend/.env first")
-    base = settings.llm_base_url.rstrip("/")
-    if not base.endswith("/v1"):
-        base += "/v1"
-    try:
-        with urllib.request.urlopen(base + "/models", timeout=5) as response:
-            payload = json.loads(response.read(1024 * 1024))
-        return {"reachable": True, "models": payload.get("data", [])[:20]}
-    except Exception as exc:
-        raise HTTPException(502, "Configured model endpoint could not be reached") from exc
+    raise HTTPException(
+        409,
+        "NSEE model inference is not integrated yet. Build and validate a native backend before loading models.",
+    )
 
 @router.get("/system/metrics")
 def system_metrics():
