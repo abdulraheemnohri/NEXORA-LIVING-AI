@@ -16,3 +16,15 @@ def init_db():
         db.execute("""CREATE TABLE IF NOT EXISTS workflows(id INTEGER PRIMARY KEY AUTOINCREMENT,name TEXT NOT NULL,description TEXT NOT NULL,steps TEXT NOT NULL,enabled INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL)""")
         db.execute("""CREATE TABLE IF NOT EXISTS workflow_runs(id INTEGER PRIMARY KEY AUTOINCREMENT,workflow_id INTEGER NOT NULL,status TEXT NOT NULL,result TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(workflow_id) REFERENCES workflows(id))""")
         db.execute("""CREATE TABLE IF NOT EXISTS approvals(id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,details TEXT NOT NULL,status TEXT NOT NULL,created_at TEXT NOT NULL,decided_at TEXT)""")
+
+        db.execute("""CREATE TABLE IF NOT EXISTS living_config(key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS living_tasks(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,title TEXT NOT NULL,instruction TEXT NOT NULL,
+            action TEXT NOT NULL,parameters TEXT NOT NULL,status TEXT NOT NULL,
+            result TEXT,error TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL,
+            started_at TEXT,finished_at TEXT)""")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_living_tasks_status ON living_tasks(status,id)")
+        db.execute("""CREATE TABLE IF NOT EXISTS living_runtime(
+            id INTEGER PRIMARY KEY CHECK(id=1),last_heartbeat TEXT NOT NULL,state TEXT NOT NULL,updated_at TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS living_audit(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,event TEXT NOT NULL,task_id INTEGER,detail TEXT NOT NULL,created_at TEXT NOT NULL)""")
