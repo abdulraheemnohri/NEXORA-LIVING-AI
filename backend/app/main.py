@@ -6,7 +6,7 @@ from .schemas import ChatRequest, ChatResponse
 from .memory import add_message, recent_messages, list_conversations
 from .brain import generate
 from .control import router as control_router
-from .living import router as living_router, worker_loop
+from .living import router as living_router, worker_loop, recover_interrupted_tasks
 import asyncio
 
 app = FastAPI(title=settings.app_name, version="0.3.0")
