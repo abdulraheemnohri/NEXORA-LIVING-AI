@@ -7,7 +7,8 @@ export type Agent = { id: number; name: string; instructions: string; enabled: n
 export type AgentTask = { id: number; agent_id: number; agent_name: string; prompt: string; status: string; result?: string; model?: string };
 export type Workflow = { id: number; name: string; description: string; steps: { action: string; query?: string; prompt?: string }[] };
 export type Approval = { id: number; title: string; details: string; status: string; created_at: string };
-export type ModelStatus = { configured: boolean; model: string; base_url: string | null; runtime: string; download_manager: string; note: string };
+export type ModelCatalogEntry = { id: string; repo_id: string; name: string; task: string; parameters: string; architecture: string; license: string; gated: boolean; languages: string[]; description: string; download_allowed: boolean; download: { status: string; path?: string; error?: string; note?: string }; execution: string };
+export type ModelStatus = { configured: boolean; model: string; base_url: string | null; runtime: string; download_manager: string; note: string; inference_status: string; catalog: ModelCatalogEntry[]; downloads: Record<string, {status:string;path?:string;error?:string}> };
 export type Metrics = { platform: string; python: string; uptime_seconds: number; disk: { total_gb: number; used_gb: number; free_gb: number }; memory: { total_mb: number; available_mb: number } | null; gpu: string };
 
 const DEFAULT_API = "http://127.0.0.1:8000";
@@ -51,7 +52,7 @@ export const api = {
   approvals: () => request<{ items: Approval[] }>("/api/approvals"),
   addApproval: (title: string, details: string) => post("/api/approvals", { title, details }),
   decideApproval: (id: number, decision: "approved" | "rejected") => post(`/api/approvals/${id}/decision?decision=${decision}`),
-  model: () => request<ModelStatus>("/api/models"),
+  model: () => request<ModelStatus>("/api/models"),\n  downloadModel: (id: string) => post(`/api/models/${encodeURIComponent(id)}/download`),
   hardware: () => request<HardwareInventory>("/api/hardware"),
   testModel: () => post("/api/models/test"),
   metrics: () => request<Metrics>("/api/system/metrics"),
