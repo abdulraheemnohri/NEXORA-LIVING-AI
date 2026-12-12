@@ -123,16 +123,18 @@ nsee_status nsee_matmul_i8_f32(const int8_t *a, const int8_t *b, float *out,
                                uint64_t m, uint64_t k, uint64_t n,
                                float scale_a, float scale_b) {
     uint64_t i, j, p;
+    float output_scale = scale_a * scale_b;
     if (!a || !b || !out || m == 0 || k == 0 || n == 0 ||
         m > UINT64_MAX / k || k > UINT64_MAX / n ||
-        m > UINT64_MAX / n || !isfinite(scale_a) || !isfinite(scale_b) ||
+        m > UINT64_MAX / n || k > (uint64_t)(INT64_MAX / 16129) ||
+        !isfinite(scale_a) || !isfinite(scale_b) || !isfinite(output_scale) ||
         scale_a <= 0.0f || scale_b <= 0.0f) return NSEE_INVALID_ARGUMENT;
     for (i = 0; i < m; ++i) {
         for (j = 0; j < n; ++j) {
             int64_t accumulator = 0;
             for (p = 0; p < k; ++p)
                 accumulator += (int32_t)a[i * k + p] * (int32_t)b[p * n + j];
-            out[i * n + j] = (float)accumulator * scale_a * scale_b;
+            out[i * n + j] = (float)accumulator * output_scale;
         }
     }
     return NSEE_OK;
