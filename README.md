@@ -10,6 +10,10 @@ The first specialized accelerator target is Qualcomm Hexagon v81 using custom DS
 
 NSEE is designed for heterogeneous CPU, GPU, NPU, DSP, matrix-engine and storage execution across mobile and PC silicon. A hardware backend is only marked verified after a named device/driver/firmware build passes real kernel tests.
 
+## Project status and roadmap
+
+- [Current implementation status and remaining roadmap](PROJECT_STATUS.md)
+
 ## Architecture documentation
 
 - [Native Silicon Execution Engine](docs/NATIVE_SILICON_ENGINE.md)
