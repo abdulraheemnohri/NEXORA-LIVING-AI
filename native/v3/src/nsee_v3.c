@@ -32,11 +32,12 @@ nsee_v3_status nsee_v3_gated_deltanet_step(const float *q,const float *k,const f
  uint32_t i,j;if(!q||!k||!v||!state||!out||!kd||!vd||!isfinite(decay)||!isfinite(beta)||decay<0||decay>1||beta<0||beta>1)return NSEE_V3_INVALID_ARGUMENT;
  for(i=0;i<kd;i++)if(!isfinite(q[i])||!isfinite(k[i]))return NSEE_V3_NUMERIC_ERROR;
  for(j=0;j<vd;j++)if(!isfinite(v[j]))return NSEE_V3_NUMERIC_ERROR;
+ for(i=0;i<(uint64_t)kd*vd;i++)if(!isfinite(state[i]))return NSEE_V3_NUMERIC_ERROR;
  for(j=0;j<vd;j++){double pred=0;float delta;for(i=0;i<kd;i++)pred+=(double)k[i]*state[(uint64_t)i*vd+j];delta=beta*(v[j]-(float)pred);for(i=0;i<kd;i++){uint64_t at=(uint64_t)i*vd+j;state[at]=decay*state[at]+k[i]*delta;}}
  for(j=0;j<vd;j++){double y=0;for(i=0;i<kd;i++)y+=(double)q[i]*state[(uint64_t)i*vd+j];out[j]=(float)y;}return NSEE_V3_OK;
 }
 nsee_v3_status nsee_v3_stream_storage_to_device(nsee_v3_storage_dma_fn transfer,void *ctx,uint64_t src,void *device,uint64_t dst,uint64_t total,uint32_t chunk,uint32_t alignment){
- uint64_t done=0;if(!transfer||!device||!total||!chunk||!alignment||(alignment&(alignment-1u))||src%alignment||dst%alignment||chunk%alignment||total%alignment)return NSEE_V3_INVALID_ARGUMENT;
+ uint64_t done=0;if(!transfer||!device||!total||!chunk||!alignment||(alignment&(alignment-1u))||src%alignment||dst%alignment||chunk%alignment||total%alignment||src>UINT64_MAX-total||dst>UINT64_MAX-total)return NSEE_V3_INVALID_ARGUMENT;
  while(done<total){uint64_t rem=total-done,amount=rem<chunk?rem:chunk;nsee_v3_status s=transfer(ctx,src+done,device,dst+done,amount);if(s!=NSEE_V3_OK)return s;done+=amount;}return NSEE_V3_OK;
 }
 nsee_v3_status nsee_v3_validate_device_caps(const nsee_v3_device_caps *c){if(!c||c->abi_version!=NSEE_V3_ABI)return NSEE_V3_INVALID_ARGUMENT;if(c->onchip_memory_bytes<NSEE_V3_ONCHIP_TARGET_BYTES)return NSEE_V3_UNSUPPORTED;if(c->supports_storage_to_device_dma&&(!c->storage_dma_alignment||(c->storage_dma_alignment&(c->storage_dma_alignment-1u))))return NSEE_V3_INVALID_ARGUMENT;return NSEE_V3_OK;}
