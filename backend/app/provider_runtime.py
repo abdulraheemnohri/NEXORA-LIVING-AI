@@ -310,7 +310,7 @@ def _tool_schema(provider: str) -> list[dict[str, Any]]:
 
 async def _openai(messages: list[dict[str, str]], key: str, model: str) -> str:
     tools = _tool_schema("openai")
-    instructions = "\\n".join(m["content"] for m in messages if m["role"] == "system")
+    instructions = "\n".join(m["content"] for m in messages if m["role"] == "system")
     input_items = [{"role": m["role"], "content": m["content"]} for m in messages if m["role"] in {"user", "assistant"}]
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     async with httpx.AsyncClient(timeout=90) as client:
