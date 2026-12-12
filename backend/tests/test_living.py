@@ -28,6 +28,7 @@ def test_living_queue_approval_and_safe_action():
             "title": "Unsafe", "instruction": "Run shell",
             "action": "shell.exec", "parameters": {"command": "whoami"}})
         assert unsafe.status_code == 422
+        client.put("/api/living/config", json={"enabled": True, "active_hours_per_day": 24, "maintenance_start": "02:00", "timezone": "Asia/Karachi", "poll_interval_seconds": 5})
         pending = client.post("/api/living/tasks", json={
             "title": "Save fact", "instruction": "Save after approval",
             "action": "memory.save", "parameters": {"content": "living-system-test-fact"},
