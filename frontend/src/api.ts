@@ -52,6 +52,15 @@ export const api = {
   addApproval: (title: string, details: string) => post("/api/approvals", { title, details }),
   decideApproval: (id: number, decision: "approved" | "rejected") => post(`/api/approvals/${id}/decision?decision=${decision}`),
   model: () => request<ModelStatus>("/api/models"),
+  hardware: () => request<HardwareInventory>("/api/hardware"),
   testModel: () => post("/api/models/test"),
   metrics: () => request<Metrics>("/api/system/metrics"),
+};
+
+export type HardwareInventory = {
+  host: { os: string; system: string; machine: string; processor: string };
+  cpu: { logical_cores: number; features: string[] };
+  accelerators: { name: string; state: string; programmable: boolean; verified: boolean; note: string }[];
+  execution: { runtime: string; portable_cpu_reference: string; native_model_inference: string; llama_cpp: string; qualcomm_qnn: string };
+  honesty: string;
 };
