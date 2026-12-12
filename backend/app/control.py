@@ -226,7 +226,7 @@ def model_status():
 @router.post("/models/{model_id}/download")
 def start_model_download(model_id: str, background_tasks: BackgroundTasks):
     from .model_catalog import MODELS
-    from .model_manager import download_model, download_status
+    from .model_manager import download_model, download_status, queue_download
     if model_id not in MODELS:
         raise HTTPException(404, "Model is not in the curated Hugging Face catalog")
     model = MODELS[model_id]
@@ -236,6 +236,9 @@ def start_model_download(model_id: str, background_tasks: BackgroundTasks):
     current = download_status()["items"].get(model_id, {})
     if current.get("status") == "downloading":
         return {"model_id": model_id, "status": "downloading"}
+    queued = queue_download(model_id)
+    if queued.get("status") != "queued":
+        return {"model_id": model_id, **queued, "execution": "not-supported-yet"}
     background_tasks.add_task(download_model, model_id)
     return {"model_id": model_id, "status": "queued", "execution": "not-supported-yet"}
 
