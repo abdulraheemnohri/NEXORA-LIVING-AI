@@ -15,7 +15,7 @@ export default function ControlCenter() {
   return <section className="content-page">
     <div className="page-intro"><div className="section-icon"><GitBranch size={22}/></div><div><h2>AI operations center</h2><p>Agents, workflows, human approvals, voice and runtime monitoring.</p></div></div>
     <div className="control-tabs">{tabs.map(t=>{const Icon=t.icon;return <button key={t.id} className={tab===t.id?"control-tab active":"control-tab"} onClick={()=>setTab(t.id)}><Icon size={15}/>{t.label}</button>})}</div>
-    {tab==="providers"&&<ProvidersTools/>}{tab==="providers"&&<ProvidersTools/>}{tab==="living"&&<LivingSystem/>}{tab==="agents"&&<Agents/>}{tab==="workflows"&&<Workflows/>}{tab==="approvals"&&<Approvals/>}{tab==="memory"&&<KnowledgeMemory/>}{tab==="models"&&<Models/>}{tab==="pc"&&<PcControl/>}{tab==="voice"&&<Voice/>}{tab==="monitor"&&<Monitor/>}
+    {tab==="providers"&&<ProvidersTools/>}{tab==="living"&&<LivingSystem/>}{tab==="agents"&&<Agents/>}{tab==="workflows"&&<Workflows/>}{tab==="approvals"&&<Approvals/>}{tab==="memory"&&<KnowledgeMemory/>}{tab==="models"&&<Models/>}{tab==="pc"&&<PcControl/>}{tab==="voice"&&<Voice/>}{tab==="monitor"&&<Monitor/>}
   </section>;
 }
 
