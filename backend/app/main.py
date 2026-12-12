@@ -6,7 +6,7 @@ from .config import settings
 from .database import init_db
 from .schemas import ChatRequest, ChatResponse
 from .memory import add_message, recent_messages, list_conversations
-from .brain import generate
+from .brain import generate, SYSTEM_PROMPT
 from .control import router as control_router
 from .living import router as living_router, worker_loop, recover_interrupted_tasks
 
@@ -63,7 +63,7 @@ async def chat(request: ChatRequest):
     if not content:
         raise HTTPException(status_code=422, detail="Message cannot be empty")
     add_message(request.conversation_id, "user", content)
-    answer, model, mode = await generate(recent_messages(request.conversation_id))
+    answer, model, mode = await generate([{"role": "system", "content": SYSTEM_PROMPT}, *recent_messages(request.conversation_id)])
     add_message(request.conversation_id, "assistant", answer)
     return ChatResponse(
         conversation_id=request.conversation_id,
