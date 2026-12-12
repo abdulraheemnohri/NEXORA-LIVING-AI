@@ -40,8 +40,8 @@ static int skip_array(parser *p, unsigned depth) {
     return 0;
 }
 static int skip_object(parser *p, unsigned depth) {
-    char key[2]; if(depth>32 || !take(p,'{'))return 0; ws(p); if(take(p,'}'))return 1;
-    do { if(!string_value(p,key,sizeof(key)) || !take(p,':') || !skip_value(p,depth+1))return 0; ws(p); if(take(p,'}'))return 1; } while(take(p,','));
+    if(depth>32 || !take(p,'{'))return 0; ws(p); if(take(p,'}'))return 1;
+    do { if(!string_value(p,0,0) || !take(p,':') || !skip_value(p,depth+1))return 0; ws(p); if(take(p,'}'))return 1; } while(take(p,','));
     return 0;
 }
 static int skip_value(parser *p, unsigned depth) {
@@ -75,9 +75,9 @@ static int parse_tensor(parser *p, const char *name, uint64_t data_size, nsee_st
     ws(p); if(take(p,'}'))return 0;
     do {
         if(!string_value(p,key,sizeof(key)) || !take(p,':'))return 0;
-        if(strcmp(key,"dtype")==0){ if(!string_value(p,dtype,sizeof(dtype)))return 0; got_dtype=1; }
-        else if(strcmp(key,"shape")==0){ if(!parse_u64_array(p,shape,NSEE_ST_MAX_RANK,&rank))return 0; got_shape=1; }
-        else if(strcmp(key,"data_offsets")==0){ if(!parse_u64_array(p,offsets,2,&offset_count))return 0; got_offsets=1; }
+        if(strcmp(key,"dtype")==0){ if(got_dtype || !string_value(p,dtype,sizeof(dtype)))return 0; got_dtype=1; }
+        else if(strcmp(key,"shape")==0){ if(got_shape || !parse_u64_array(p,shape,NSEE_ST_MAX_RANK,&rank))return 0; got_shape=1; }
+        else if(strcmp(key,"data_offsets")==0){ if(got_offsets || !parse_u64_array(p,offsets,2,&offset_count))return 0; got_offsets=1; }
         else if(!skip_value(p,0))return 0;
         ws(p); if(take(p,'}'))break;
     } while(take(p,','));
