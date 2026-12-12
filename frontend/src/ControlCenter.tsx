@@ -24,15 +24,26 @@ function LivingSystem(){
  const [status,setStatus]=useState<import("./api").LivingStatus|null>(null);
  const [config,setConfig]=useState<import("./api").LivingConfig>({enabled:true,active_hours_per_day:22,maintenance_start:"02:00",timezone:"Asia/Karachi",poll_interval_seconds:5});
  const [tasks,setTasks]=useState<import("./api").LivingTask[]>([]);
+ const [skills,setSkills]=useState<import("./api").LivingSkill[]>([]);
+ const [skillName,setSkillName]=useState("Remember a project lesson");
+ const [skillDescription,setSkillDescription]=useState("Save a user-provided lesson into long-term memory.");
+ const [skillAction,setSkillAction]=useState("memory.save");
+ const [skillValue,setSkillValue]=useState("A reusable lesson learned by NEXORA.");
  const [title,setTitle]=useState("Save project knowledge"),[instruction,setInstruction]=useState("Save this user-provided knowledge into long-term memory.");
  const [action,setAction]=useState("memory.save"),[value,setValue]=useState("NEXORA LIVING AI is a user-directed self-managing system.");
  const [requiresApproval,setRequiresApproval]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
- const load=useCallback(async()=>{try{const [s,c,t]=await Promise.all([api.livingStatus(),api.livingConfig(),api.livingTasks()]);setStatus(s);setConfig(c);setTasks(t.items);setError("")}catch(e){setError(err(e))}},[]);
+ const load=useCallback(async()=>{try{const [s,c,t,k]=await Promise.all([api.livingStatus(),api.livingConfig(),api.livingTasks(),api.livingSkills()]);setStatus(s);setConfig(c);setTasks(t.items);setSkills(k.items);setError("")}catch(e){setError(err(e))}},[]);
  useEffect(()=>{void load();const timer=window.setInterval(()=>void load(),5000);return()=>window.clearInterval(timer)},[load]);
  async function saveConfig(){setBusy(true);setError("");try{await api.updateLivingConfig(config);setNotice("Operating schedule saved.");await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
  async function enqueue(){setBusy(true);setError("");try{const parameters=action==="memory.save"?{content:value,kind:"lesson",tags:["user-command"]}:action==="memory.search"?{query:value,limit:10}:{};await api.enqueueLivingTask({title,instruction,action,parameters,requires_approval:requiresApproval});setNotice("Task added to the persistent queue.");await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
  async function decide(id:number,decision:"approved"|"rejected"){setBusy(true);try{await api.decideLivingTask(id,decision);await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
  async function cancel(id:number){setBusy(true);try{await api.cancelLivingTask(id);await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
+
+ async function createSkill(){setBusy(true);setError("");try{const parameters=skillAction==="memory.save"?{content:skillValue,kind:"lesson",tags:["learned-skill"]}:skillAction==="memory.search"?{query:skillValue,limit:10}:{};await api.createLivingSkill({name:skillName,description:skillDescription,steps:[{action:skillAction,parameters}]});setNotice("New skill saved as a draft. Test and approve it before activation.");await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
+ async function testSkill(id:number){setBusy(true);try{await api.testLivingSkill(id);await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
+ async function decideSkill(id:number,decision:"approved"|"rejected"){setBusy(true);try{await api.decideLivingSkill(id,decision);await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
+ async function activateSkill(id:number){setBusy(true);try{await api.activateLivingSkill(id);await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
+ async function runSkill(id:number){setBusy(true);try{await api.runLivingSkill(id);setNotice("Skill steps added to the persistent task queue.");await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
  async function retry(id:number){setBusy(true);try{await api.retryLivingTask(id);await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
  const counts=status?.queue;
  return <><Panel title="Living system runtime" subtitle="Persistent worker, local operating schedule, task queue and audit-backed lifecycle.">
@@ -60,6 +71,16 @@ function LivingSystem(){
  <Panel title="Persistent task queue" subtitle="Tasks are retained in SQLite and resumed after restart.">
  {tasks.length?tasks.map(t=><div className="approval-row" key={t.id}><div><b>#{t.id} · {t.title}</b><p>{t.instruction}</p><small>{t.action} · {new Date(t.created_at).toLocaleString()}</small>{t.result!==undefined&&<pre>{JSON.stringify(t.result,null,2)}</pre>}{t.error&&<p className="error-text">{t.error}</p>}</div><span className={t.status==="completed"?"tag success":t.status==="failed"?"tag warning":"tag neutral"}>{t.status}</span>{t.status==="awaiting_approval"&&<div className="inline-actions"><button className="mini-button" disabled={busy} onClick={()=>void decide(t.id,"approved")}><Check size={14}/> Approve</button><button className="mini-button danger" disabled={busy} onClick={()=>void decide(t.id,"rejected")}><X size={14}/> Reject</button></div>}{["queued","awaiting_approval"].includes(t.status)&&<button className="mini-button danger" disabled={busy} onClick={()=>void cancel(t.id)}>Cancel</button>}{["failed","interrupted"].includes(t.status)&&<button className="mini-button" disabled={busy} onClick={()=>void retry(t.id)}><RefreshCw size={14}/> Retry</button>}</div>):<EmptyText>No tasks submitted yet.</EmptyText>}
  </Panel>
+
+ <Panel title="Self-growth: build a reusable skill" subtitle="NEXORA can store new declarative skills, test their steps, and activate them only after your approval. Skills can compose safe built-in actions; they cannot install code or expand System 1 permissions.">
+ <Field label="Skill name"><input value={skillName} onChange={e=>setSkillName(e.target.value)} maxLength={100}/></Field>
+ <Field label="What should this skill do?"><textarea rows={2} value={skillDescription} onChange={e=>setSkillDescription(e.target.value)} maxLength={1000}/></Field>
+ <Field label="Skill step"><select value={skillAction} onChange={e=>setSkillAction(e.target.value)}><option value="memory.save">Save knowledge</option><option value="memory.search">Search knowledge</option><option value="system.health">Check system health</option></select></Field>
+ {skillAction!=="system.health"&&<Field label={skillAction==="memory.save"?"Knowledge content":"Search query"}><textarea rows={2} value={skillValue} onChange={e=>setSkillValue(e.target.value)}/></Field>}
+ <button className="primary-button" disabled={busy||!skillName.trim()||!skillDescription.trim()||(skillAction!=="system.health"&&!skillValue.trim())} onClick={()=>void createSkill()}><Plus size={15}/> Create skill draft</button>
+ {skills.length?skills.map(skill=><div className="approval-row" key={skill.id}><div><b>{skill.name} · v{1}</b><p>{skill.description}</p><small>{skill.definition.length} safe steps · {skill.test_report?.passed?"Static validation passed":"Not tested"}</small>{skill.test_report?.errors?.map((e,i)=><p className="error-text" key={i}>{e}</p>)}</div><span className={skill.status==="active"?"tag success":skill.status==="rejected"?"tag warning":"tag neutral"}>{skill.status}</span><div className="inline-actions">{skill.status==="draft"&&<button className="mini-button" disabled={busy} onClick={()=>void testSkill(skill.id)}>Test</button>}{skill.status==="tested"&&<><button className="mini-button" disabled={busy} onClick={()=>void decideSkill(skill.id,"approved")}>Approve</button><button className="mini-button danger" disabled={busy} onClick={()=>void decideSkill(skill.id,"rejected")}>Reject</button></>}{skill.status==="approved"&&<button className="mini-button" disabled={busy} onClick={()=>void activateSkill(skill.id)}>Activate</button>}{skill.status==="active"&&<button className="mini-button" disabled={busy} onClick={()=>void runSkill(skill.id)}><Play size={14}/> Run skill</button>}</div></div>):<EmptyText>No reusable skills created yet.</EmptyText>}
+ </Panel>
+
  {notice&&<p className="muted-note">{notice}</p>}{error&&<ErrorText>{error}</ErrorText>}
  <p className="muted-note">Current action registry: system.health, memory.search and memory.save. General AI reasoning, arbitrary code, browser automation and hardware-specific model execution are not yet connected to this worker.</p>
  </>;
