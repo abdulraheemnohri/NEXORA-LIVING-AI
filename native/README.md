@@ -12,3 +12,7 @@ No backend is considered implemented merely because the ABI exists. Each backend
 Qualcomm Hexagon v81 design: `../docs/HEXAGON_V81_QWEN4_KERNEL_PLAN.md`.
 
 The ABI is intentionally vendor-neutral. Vendor-specific APIs belong inside their backend adapter, not in the FastAPI service or React UI.
+
+## V3 native C core
+
+See [V3 README](v3/README.md) for the standalone C11 runtime, 8 MiB MoE tile planner, DeltaNet reference kernel, storage-to-device DMA contract and tests.
