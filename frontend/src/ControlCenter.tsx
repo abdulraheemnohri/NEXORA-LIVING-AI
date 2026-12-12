@@ -32,7 +32,8 @@ function LivingSystem(){
  async function saveConfig(){setBusy(true);setError("");try{await api.updateLivingConfig(config);setNotice("Operating schedule saved.");await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
  async function enqueue(){setBusy(true);setError("");try{const parameters=action==="memory.save"?{content:value,kind:"lesson",tags:["user-command"]}:action==="memory.search"?{query:value,limit:10}:{};await api.enqueueLivingTask({title,instruction,action,parameters,requires_approval:requiresApproval});setNotice("Task added to the persistent queue.");await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
  async function decide(id:number,decision:"approved"|"rejected"){setBusy(true);try{await api.decideLivingTask(id,decision);await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
- async function cancel(id:number){setBusy(true);try{await api.cancelLivingTask(id);await load()}catch(e){setError(err(e))}finally{setBusy(false)}}\n async function retry(id:number){setBusy(true);try{await api.retryLivingTask(id);await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
+ async function cancel(id:number){setBusy(true);try{await api.cancelLivingTask(id);await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
+ async function retry(id:number){setBusy(true);try{await api.retryLivingTask(id);await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
  const counts=status?.queue;
  return <><Panel title="Living system runtime" subtitle="Persistent worker, local operating schedule, task queue and audit-backed lifecycle.">
  <div className="metric-grid"><Metric label="Operating state" value={status?.operating.state??"Checking"}/><Metric label="Active hours / day" value={String(status?.operating.active_hours_per_day??22)}/><Metric label="Last heartbeat" value={status?.worker.last_heartbeat?new Date(status.worker.last_heartbeat).toLocaleTimeString():"Not received"}/></div>
