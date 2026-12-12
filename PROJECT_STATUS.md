@@ -52,6 +52,17 @@ Unknown actions are rejected. Arbitrary shell, PowerShell, generated code, netwo
 - Curated Hugging Face mini-model catalog and explicit download manager.
 - No llama.cpp or Qualcomm QNN inference path.
 
+
+### Multi-provider intelligence and capability registry
+- Provider manager exposes OpenAI Responses API, Anthropic Messages API and Gemini GenerateContent API adapters.
+- Shared function-calling loop can invoke only the installed local tools: `system.health`, `memory.search` and `memory.save`.
+- Provider credentials are read from backend environment variables; status endpoints never return secret values.
+- Six built-in skill packs are seeded into the local registry: research assistant, software engineer, knowledge manager, automation planner, system operator and multimodal assistant.
+- Safe local tools can be installed, disabled and uninstalled; disabled tools are rejected at execution time.
+- Provider capability inventory tracks upstream features separately from NEXORA-integrated features.
+- Hermes toolsets and major tools are catalogued as runtime-pending; no third-party Hermes plugin or skill is silently installed.
+- Gemma 4 E2B, E4B, 12B Unified and 26B A4B checkpoints are listed with modalities, context sizes and hardware warnings. They are downloadable by explicit user action but are not executable by NSEE yet.
+
 ## Not yet implemented
 
 - A verified native transformer inference runtime and model token generation.
