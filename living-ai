@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+case "${1:-help}" in
+  start) "$ROOT/start.sh" ;;
+  stop) "$ROOT/stop.sh" ;;
+  status)
+    for url in http://127.0.0.1:8000/api/health http://127.0.0.1:5173; do
+      if curl -fsS "$url" >/dev/null 2>&1; then echo "ONLINE  $url"; else echo "OFFLINE $url"; fi
+    done ;;
+  logs) tail -n "${2:-80}" -f "$ROOT/logs/backend.log" "$ROOT/logs/frontend.log" ;;
+  doctor)
+    command -v python3; python3 --version
+    command -v node; node --version
+    command -v npm; npm --version
+    [[ -x "$ROOT/backend/.venv/bin/uvicorn" ]] && echo "Backend dependencies: installed" || echo "Backend dependencies: missing (run ./install.sh)"
+    [[ -d "$ROOT/frontend/node_modules" ]] && echo "Frontend dependencies: installed" || echo "Frontend dependencies: missing (run ./install.sh)" ;;
+  help|*) echo "Usage: ./living-ai {start|stop|status|logs [lines]|doctor}" ;;
+esac
