@@ -114,7 +114,7 @@ function ProvidersTools(){
   <p>{p.note}</p>
   <div className="model-meta">{p.capabilities.map(cap=><span key={cap}>{cap}</span>)}</div>
   <div className="model-card-foot"><small>{p.integrated_capabilities.length} integrated · {p.pending_capabilities.length} pending</small>
-   <button className={p.selected?"mini-button":"secondary-button"} disabled={busy==="provider"||p.selected} onClick={()=>void choose(p.id)}>{p.selected?"Selected":"Select provider"}</button>
+   <button className={p.selected?"mini-button":"secondary-button"} disabled={busy==="provider"||p.selected||!["openai","anthropic","gemini"].includes(p.id)} onClick={()=>void choose(p.id)}>{p.selected?"Selected":["openai","anthropic","gemini"].includes(p.id)?"Select provider":"Runtime pending"}</button>
   </div>
   {p.credential_env&&<small>Credential variable: <code>{p.credential_env}</code></small>}
  </div>)}</div>
