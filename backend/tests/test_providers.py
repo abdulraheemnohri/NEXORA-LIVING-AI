@@ -65,3 +65,18 @@ def test_unimplemented_tools_cannot_be_installed():
     with TestClient(app) as client:
         response = client.post("/api/capabilities/tools/terminal.execute/install", json={"enabled": True})
         assert response.status_code == 422
+
+
+def test_skill_scope_blocks_tools_not_declared_by_skill():
+    from app.provider_runtime import reset_tool_scope, set_tool_scope
+    with TestClient(app):
+        token = set_tool_scope(["system.health"])
+        try:
+            try:
+                asyncio.run(_run_tool("memory_save", {"content": "out of scope"}))
+                assert False, "Skill used a tool outside its declared scope"
+            except PermissionError as exc:
+                assert "permission scope" in str(exc)
+            assert asyncio.run(_run_tool("system_health", {}))["status"] == "ok"
+        finally:
+            reset_tool_scope(token)
