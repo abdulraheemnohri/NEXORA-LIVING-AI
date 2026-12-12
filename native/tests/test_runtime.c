@@ -31,6 +31,20 @@ int main(void) {
     assert(nsee_arena_alloc(&arena,200,8) == 0);
     nsee_arena_reset(&arena); assert(arena.used == 0);
 
+    {
+        float qa[] = {1.0f, -2.0f, 0.5f, 3.0f};
+        float qb[] = {2.0f, 1.0f, -1.0f, 4.0f};
+        int8_t q8a[4], q8b[4];
+        float sa = 0.0f, sb = 0.0f, qout[4] = {0};
+        assert(nsee_quantize_s8(qa, q8a, 4, &sa) == NSEE_OK);
+        assert(nsee_quantize_s8(qb, q8b, 4, &sb) == NSEE_OK);
+        assert(q8a[3] == 127 && sa > 0.0f);
+        assert(nsee_matmul_i8_f32(q8a, q8b, qout, 2, 2, 1, sa, sb) == NSEE_OK);
+        assert(fabsf(qout[0] - 0.0f) < 0.15f);
+        assert(fabsf(qout[1] - 10.0f) < 0.2f);
+        assert(nsee_matmul_i8_f32(q8a, q8b, qout, 2, 2, 1, 0.0f, sb) == NSEE_INVALID_ARGUMENT);
+    }
+
     a.elements = 5;
     assert(nsee_tensor_validate(&a) == NSEE_INVALID_ARGUMENT);
     puts("NSEE portable runtime tests passed");
