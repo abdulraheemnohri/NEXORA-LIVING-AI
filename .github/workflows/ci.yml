@@ -61,3 +61,22 @@ jobs:
           python-version: "3.11"
       - run: pip install -r agents/pc-agent/requirements.txt pytest
       - run: cd agents/pc-agent && pytest -q
+
+  native-runtime:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download source archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/tarball/$GITHUB_SHA" -o source.tar.gz
+          mkdir source
+          tar -xzf source.tar.gz -C source --strip-components=1
+          cp -a source/. .
+          rm -rf source source.tar.gz
+      - name: Configure native runtime
+        run: cmake -S native -B native/build -DCMAKE_BUILD_TYPE=Release
+      - name: Build native runtime
+        run: cmake --build native/build --parallel
+      - name: Run native runtime tests
+        run: ctest --test-dir native/build --output-on-failure
