@@ -310,11 +310,12 @@ def _tool_schema(provider: str) -> list[dict[str, Any]]:
 
 async def _openai(messages: list[dict[str, str]], key: str, model: str) -> str:
     tools = _tool_schema("openai")
+    instructions = "\\n".join(m["content"] for m in messages if m["role"] == "system")
     input_items = [{"role": m["role"], "content": m["content"]} for m in messages if m["role"] in {"user", "assistant"}]
     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
     async with httpx.AsyncClient(timeout=90) as client:
         response = await client.post("https://api.openai.com/v1/responses",
-                                     headers=headers, json={"model": model, "input": input_items, "tools": tools})
+                                     headers=headers, json={"model": model, "instructions": instructions, "input": input_items, "tools": tools})
         response.raise_for_status()
         data = response.json()
         for _ in range(6):
@@ -331,7 +332,7 @@ async def _openai(messages: list[dict[str, str]], key: str, model: str) -> str:
                 outputs.append({"type": "function_call_output", "call_id": call["call_id"],
                                 "output": json.dumps(result)})
             response = await client.post("https://api.openai.com/v1/responses", headers=headers,
-                                         json={"model": model, "previous_response_id": data["id"],
+                                         json={"model": model, "instructions": instructions, "previous_response_id": data["id"],
                                                "input": outputs, "tools": tools})
             response.raise_for_status()
             data = response.json()
