@@ -1,5 +1,7 @@
 #include "nsee_runtime.h"
 #include <stdint.h>
+#include <math.h>
+#include <limits.h>
 
 static int shape_equal(const nsee_tensor *a, const nsee_tensor *b) {
     uint32_t i;
@@ -93,6 +95,45 @@ nsee_status nsee_matmul_f32(const nsee_tensor *a, const nsee_tensor *b,
         float sum = 0.0f;
         for (p = 0; p < k; ++p) sum += a->data[i * k + p] * b->data[p * n + j];
         out->data[i * n + j] = sum;
+    }
+    return NSEE_OK;
+}
+
+nsee_status nsee_quantize_s8(const float *input, int8_t *output,
+                             uint64_t elements, float *scale) {
+    uint64_t i;
+    float max_abs = 0.0f;
+    if (!input || !output || !scale || elements == 0) return NSEE_INVALID_ARGUMENT;
+    for (i = 0; i < elements; ++i) {
+        float value = input[i];
+        if (!isfinite(value)) return NSEE_INVALID_ARGUMENT;
+        if (fabsf(value) > max_abs) max_abs = fabsf(value);
+    }
+    *scale = max_abs > 0.0f ? max_abs / 127.0f : 1.0f;
+    for (i = 0; i < elements; ++i) {
+        long q = lroundf(input[i] / *scale);
+        if (q > 127) q = 127;
+        if (q < -127) q = -127;
+        output[i] = (int8_t)q;
+    }
+    return NSEE_OK;
+}
+
+nsee_status nsee_matmul_i8_f32(const int8_t *a, const int8_t *b, float *out,
+                               uint64_t m, uint64_t k, uint64_t n,
+                               float scale_a, float scale_b) {
+    uint64_t i, j, p;
+    if (!a || !b || !out || m == 0 || k == 0 || n == 0 ||
+        m > UINT64_MAX / k || k > UINT64_MAX / n ||
+        m > UINT64_MAX / n || !isfinite(scale_a) || !isfinite(scale_b) ||
+        scale_a <= 0.0f || scale_b <= 0.0f) return NSEE_INVALID_ARGUMENT;
+    for (i = 0; i < m; ++i) {
+        for (j = 0; j < n; ++j) {
+            int64_t accumulator = 0;
+            for (p = 0; p < k; ++p)
+                accumulator += (int32_t)a[i * k + p] * (int32_t)b[p * n + j];
+            out[i * n + j] = (float)accumulator * scale_a * scale_b;
+        }
     }
     return NSEE_OK;
 }
