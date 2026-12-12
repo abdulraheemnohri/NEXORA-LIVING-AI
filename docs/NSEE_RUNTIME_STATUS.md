@@ -11,7 +11,7 @@
 - Bounded caller-owned arena allocator with power-of-two alignment checks.
 - Float32 reference operators: add, multiply, SiLU, RMSNorm and matrix multiplication.
 - Symmetric per-tensor signed-int8 quantization and int8-by-int8 reference matrix multiplication with float32 output, scale validation and overflow-safe shape checks.
-- CMake build and CTest unit suite.
+- CMake build and CTest unit suite.\n- Durable SQLite task queue, operating schedule, heartbeat worker, approval gate and task lifecycle audit.\n- Crash recovery marks in-flight tasks as interrupted rather than blindly replaying them; retry requires an explicit user action.
 - Backend host inventory endpoint reports CPU ISA flags and conservative accelerator/toolchain hints.
 - CI builds and tests the native C runtime on Linux.
 
