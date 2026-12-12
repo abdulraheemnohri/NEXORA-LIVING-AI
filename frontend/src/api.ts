@@ -17,7 +17,7 @@ export type LivingTask = { id: number; title: string; instruction: string; actio
 export type LivingStatus = { system: string; operating: { state: string; local_time: string; timezone: string; active_hours_per_day: number; maintenance_start: string; maintenance_minutes: number }; worker: { enabled: boolean; last_heartbeat: string | null }; queue: Record<string, number>; safe_actions: string[]; inference: string };
 
 
-export type LivingSkill = { id: number; name: string; description: string; definition: {action: string; parameters: Record<string, unknown>}[]; status: string; test_report?: {passed: boolean; executed: boolean; errors: string[]} };
+export type LivingSkill = { id: number; version: number; name: string; description: string; definition: {action: string; parameters: Record<string, unknown>}[]; status: string; test_report?: {passed: boolean; executed: boolean; errors: string[]} };
 
 const DEFAULT_API = "http://127.0.0.1:8000";
 export function getApiBase(): string {
