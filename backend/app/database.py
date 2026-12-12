@@ -34,3 +34,7 @@ def init_db():
             definition TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'draft',version INTEGER NOT NULL DEFAULT 1,
             test_report TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)""")
         db.execute("CREATE INDEX IF NOT EXISTS idx_living_skills_status ON living_skills(status,id)")
+
+        db.execute("""CREATE TABLE IF NOT EXISTS living_maintenance(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,maintenance_day TEXT NOT NULL UNIQUE,
+            status TEXT NOT NULL,details TEXT NOT NULL,started_at TEXT NOT NULL,finished_at TEXT NOT NULL)""")
