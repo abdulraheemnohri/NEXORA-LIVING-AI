@@ -1,14 +1,28 @@
-import httpx
 from .config import settings
-SYSTEM_PROMPT="You are NEXORA LIVING AI, a helpful personal assistant. Be honest about capabilities. You are software, not a biologically conscious being. Never claim an action happened unless a connected tool confirms it."
+
+SYSTEM_PROMPT = (
+    "You are NEXORA LIVING AI, a helpful personal assistant. "
+    "Be honest about capabilities. You are software, not biologically conscious. "
+    "Never claim an action happened unless a connected tool confirms it."
+)
+
+
 async def generate(messages):
-    if not settings.llm_base_url:
-        return ("The local model is not configured yet. Your message is saved. Start a local OpenAI-compatible inference server (such as llama.cpp server), then set LLM_BASE_URL and LLM_MODEL in backend/.env.", "none", "setup")
-    base=settings.llm_base_url.rstrip("/")
-    if not base.endswith("/v1"): base+="/v1"
-    payload={"model":settings.llm_model or "local-model","messages":[{"role":"system","content":SYSTEM_PROMPT},*messages],"temperature":0.7}
-    async with httpx.AsyncClient(timeout=settings.llm_timeout) as client:
-        response=await client.post(f"{base}/chat/completions",json=payload)
-        response.raise_for_status()
-        data=response.json()
-    return data["choices"][0]["message"]["content"],settings.llm_model or "local-model","local"
+    """Use only a verified NSEE native backend; never route to a generic model server."""
+    if not settings.native_backend_library:
+        return (
+            "NEXORA is running in setup mode. No verified Native Silicon Execution "
+            "Engine backend is configured. Install and validate a device-specific "
+            "NSEE backend before enabling local model inference.",
+            "none",
+            "setup",
+        )
+
+    # Native backend loading and inference are deliberately fail-closed until the
+    # versioned NSEE runtime ABI is implemented and device-tested.
+    return (
+        "The configured native backend has not yet passed runtime integration "
+        "and hardware validation. Inference remains unavailable.",
+        "none",
+        "unavailable",
+    )
