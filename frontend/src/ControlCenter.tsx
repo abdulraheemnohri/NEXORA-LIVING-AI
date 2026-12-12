@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, Bot, Check, ChevronRight, Cpu, Database, Download, GitBranch, Headphones, Laptop, Mic, Play, Plus, RefreshCw, ShieldCheck, Trash2, Volume2, X } from "lucide-react";
+import { Activity, Bot, Check, ChevronRight, Cpu, Database, Download, GitBranch, Headphones, Laptop, Mic, Play, Plus, RefreshCw, ShieldCheck, Trash2, Volume2, X, HeartPulse, Clock3 } from "lucide-react";
 import { api, type Agent, type AgentTask, type Approval, type MemoryItem, type Metrics, type ModelStatus, type Workflow } from "./api";
 
-type Tab = "agents" | "workflows" | "approvals" | "memory" | "models" | "pc" | "voice" | "monitor";
-const tabs: { id: Tab; label: string; icon: typeof Bot }[] = [
+type Tab = "living" | "agents" | "workflows" | "approvals" | "memory" | "models" | "pc" | "voice" | "monitor";
+const tabs: { id: Tab; label: string; icon: typeof Bot }[] = [\n  { id: "living", label: "Living system", icon: HeartPulse },
   { id: "agents", label: "AI Agents", icon: Bot }, { id: "workflows", label: "Workflows", icon: GitBranch },
   { id: "approvals", label: "Approvals", icon: ShieldCheck }, { id: "memory", label: "Knowledge memory", icon: Database }, { id: "models", label: "Native silicon", icon: Cpu }, { id: "pc", label: "PC control", icon: Laptop },
   { id: "voice", label: "Voice", icon: Headphones }, { id: "monitor", label: "Live monitor", icon: Activity },
@@ -13,12 +13,56 @@ export default function ControlCenter() {
   return <section className="content-page">
     <div className="page-intro"><div className="section-icon"><GitBranch size={22}/></div><div><h2>AI operations center</h2><p>Agents, workflows, human approvals, voice and runtime monitoring.</p></div></div>
     <div className="control-tabs">{tabs.map(t=>{const Icon=t.icon;return <button key={t.id} className={tab===t.id?"control-tab active":"control-tab"} onClick={()=>setTab(t.id)}><Icon size={15}/>{t.label}</button>})}</div>
-    {tab==="agents"&&<Agents/>}{tab==="workflows"&&<Workflows/>}{tab==="approvals"&&<Approvals/>}{tab==="memory"&&<KnowledgeMemory/>}{tab==="models"&&<Models/>}{tab==="pc"&&<PcControl/>}{tab==="voice"&&<Voice/>}{tab==="monitor"&&<Monitor/>}
+    {tab==="living"&&<LivingSystem/>}{tab==="agents"&&<Agents/>}{tab==="workflows"&&<Workflows/>}{tab==="approvals"&&<Approvals/>}{tab==="memory"&&<KnowledgeMemory/>}{tab==="models"&&<Models/>}{tab==="pc"&&<PcControl/>}{tab==="voice"&&<Voice/>}{tab==="monitor"&&<Monitor/>}
   </section>;
 }
 
 
-function PcControl(){
+
+function LivingSystem(){
+ const [status,setStatus]=useState<import("./api").LivingStatus|null>(null);
+ const [config,setConfig]=useState<import("./api").LivingConfig>({enabled:true,active_hours_per_day:22,maintenance_start:"02:00",timezone:"Asia/Karachi",poll_interval_seconds:5});
+ const [tasks,setTasks]=useState<import("./api").LivingTask[]>([]);
+ const [title,setTitle]=useState("Save project knowledge"),[instruction,setInstruction]=useState("Save this user-provided knowledge into long-term memory.");
+ const [action,setAction]=useState("memory.save"),[value,setValue]=useState("NEXORA LIVING AI is a user-directed self-managing system.");
+ const [requiresApproval,setRequiresApproval]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const load=useCallback(async()=>{try{const [s,c,t]=await Promise.all([api.livingStatus(),api.livingConfig(),api.livingTasks()]);setStatus(s);setConfig(c);setTasks(t.items);setError("")}catch(e){setError(err(e))}},[]);
+ useEffect(()=>{void load();const timer=window.setInterval(()=>void load(),5000);return()=>window.clearInterval(timer)},[load]);
+ async function saveConfig(){setBusy(true);setError("");try{await api.updateLivingConfig(config);setNotice("Operating schedule saved.");await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
+ async function enqueue(){setBusy(true);setError("");try{const parameters=action==="memory.save"?{content:value,kind:"lesson",tags:["user-command"]}:action==="memory.search"?{query:value,limit:10}:{};await api.enqueueLivingTask({title,instruction,action,parameters,requires_approval:requiresApproval});setNotice("Task added to the persistent queue.");await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
+ async function decide(id:number,decision:"approved"|"rejected"){setBusy(true);try{await api.decideLivingTask(id,decision);await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
+ async function cancel(id:number){setBusy(true);try{await api.cancelLivingTask(id);await load()}catch(e){setError(err(e))}finally{setBusy(false)}}
+ const counts=status?.queue;
+ return <><Panel title="Living system runtime" subtitle="Persistent worker, local operating schedule, task queue and audit-backed lifecycle.">
+ <div className="metric-grid"><Metric label="Operating state" value={status?.operating.state??"Checking"}/><Metric label="Active hours / day" value={String(status?.operating.active_hours_per_day??22)}/><Metric label="Last heartbeat" value={status?.worker.last_heartbeat?new Date(status.worker.last_heartbeat).toLocaleTimeString():"Not received"}/></div>
+ <div className="capability"><span>Queued</span><b>{counts?.queued??0}</b></div><div className="capability"><span>Awaiting approval</span><b>{counts?.awaiting_approval??0}</b></div><div className="capability"><span>Completed</span><b>{counts?.completed??0}</b></div><div className="capability"><span>Failed</span><b>{counts?.failed??0}</b></div>
+ <p className="muted-note">Worker heartbeat refreshes every five seconds. Queued tasks persist across service restarts. Maintenance pauses task execution but not the API.</p>
+ <button className="secondary-button" onClick={()=>void load()}><RefreshCw size={15}/> Refresh runtime</button>
+ </Panel>
+ <Panel title="Operating schedule" subtitle="Default is 22 active hours and a 2-hour daily maintenance window. Change to 24 for continuous scheduling.">
+ <label className="capability"><span>Enable worker</span><input type="checkbox" checked={config.enabled} onChange={e=>setConfig({...config,enabled:e.target.checked})}/></label>
+ <Field label="Active hours per day"><input type="number" min="1" max="24" value={config.active_hours_per_day} onChange={e=>setConfig({...config,active_hours_per_day:Math.max(1,Math.min(24,Number(e.target.value)||1))})}/></Field>
+ <Field label="Maintenance window start (local time)"><input type="time" value={config.maintenance_start} onChange={e=>setConfig({...config,maintenance_start:e.target.value})}/></Field>
+ <Field label="Timezone (IANA)"><input value={config.timezone} onChange={e=>setConfig({...config,timezone:e.target.value})}/></Field>
+ <Field label="Worker poll interval (seconds)"><input type="number" min="1" max="60" value={config.poll_interval_seconds} onChange={e=>setConfig({...config,poll_interval_seconds:Math.max(1,Math.min(60,Number(e.target.value)||1))})}/></Field>
+ <button className="primary-button" disabled={busy} onClick={()=>void saveConfig()}><Check size={15}/> Save operating schedule</button>
+ </Panel>
+ <Panel title="Give the system a task" subtitle="The task must be explicitly submitted. Only the currently registered safe local actions can execute.">
+ <Field label="Task title"><input value={title} onChange={e=>setTitle(e.target.value)} maxLength={160}/></Field>
+ <Field label="Instruction"><textarea rows={2} value={instruction} onChange={e=>setInstruction(e.target.value)} maxLength={12000}/></Field>
+ <Field label="Task action"><select value={action} onChange={e=>setAction(e.target.value)}><option value="memory.save">Save knowledge to memory</option><option value="memory.search">Search knowledge memory</option><option value="system.health">Check system health</option></select></Field>
+ {action!=="system.health"&&<Field label={action==="memory.save"?"Knowledge to save":"Memory search query"}><textarea rows={3} value={value} onChange={e=>setValue(e.target.value)}/></Field>}
+ <label className="capability"><span>Require approval before execution</span><input type="checkbox" checked={requiresApproval} onChange={e=>setRequiresApproval(e.target.checked)}/></label>
+ <button className="primary-button" disabled={busy||!title.trim()||!instruction.trim()||(action!=="system.health"&&!value.trim())} onClick={()=>void enqueue()}><Plus size={15}/> Add task to queue</button>
+ </Panel>
+ <Panel title="Persistent task queue" subtitle="Tasks are retained in SQLite and resumed after restart.">
+ {tasks.length?tasks.map(t=><div className="approval-row" key={t.id}><div><b>#{t.id} · {t.title}</b><p>{t.instruction}</p><small>{t.action} · {new Date(t.created_at).toLocaleString()}</small>{t.result!==undefined&&<pre>{JSON.stringify(t.result,null,2)}</pre>}{t.error&&<p className="error-text">{t.error}</p>}</div><span className={t.status==="completed"?"tag success":t.status==="failed"?"tag warning":"tag neutral"}>{t.status}</span>{t.status==="awaiting_approval"&&<div className="inline-actions"><button className="mini-button" disabled={busy} onClick={()=>void decide(t.id,"approved")}><Check size={14}/> Approve</button><button className="mini-button danger" disabled={busy} onClick={()=>void decide(t.id,"rejected")}><X size={14}/> Reject</button></div>}{["queued","awaiting_approval"].includes(t.status)&&<button className="mini-button danger" disabled={busy} onClick={()=>void cancel(t.id)}>Cancel</button>}</div>):<EmptyText>No tasks submitted yet.</EmptyText>}
+ </Panel>
+ {notice&&<p className="muted-note">{notice}</p>}{error&&<ErrorText>{error}</ErrorText>}
+ <p className="muted-note">Current action registry: system.health, memory.search and memory.save. General AI reasoning, arbitrary code, browser automation and hardware-specific model execution are not yet connected to this worker.</p>
+ </>;
+}
+\nfunction PcControl(){
  const [base,setBase]=useState("http://127.0.0.1:8765"),[token,setToken]=useState(""),[data,setData]=useState<Record<string,unknown>|null>(null),[processes,setProcesses]=useState<Record<string,unknown>[]>([]),[app,setApp]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  async function call(path:string,init:RequestInit={}){const response=await fetch(base.replace(/\/+$/,"")+path,{...init,headers:{"Content-Type":"application/json","Authorization":`Bearer ${token}`,...init.headers}});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(typeof body.detail==="string"?body.detail:`PC agent error ${response.status}`);return body}
  async function refresh(){setBusy(true);setError("");try{const [sys,procs]=await Promise.all([call("/system"),call("/processes?limit=30")]);setData(sys);setProcesses((procs as {items:Record<string,unknown>[]}).items)}catch(e){setError(err(e))}finally{setBusy(false)}}
