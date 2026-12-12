@@ -6,6 +6,7 @@ Only the three local, typed tools below are executable in this milestone.
 import json
 import os
 import shutil
+from contextvars import ContextVar
 from datetime import datetime, timezone
 from typing import Any
 
@@ -74,6 +75,17 @@ HERMES_TOOLSETS = [
     "delegation", "clarify", "messaging", "discord", "discord_admin", "safe",
     "debugging", "moa", "kanban", "video", "computer_use",
 ]
+
+_TOOL_SCOPE: ContextVar[set[str] | None] = ContextVar('nexora_tool_scope', default=None)
+
+
+def set_tool_scope(allowed: list[str]):
+    return _TOOL_SCOPE.set(set(allowed))
+
+
+def reset_tool_scope(token):
+    _TOOL_SCOPE.reset(token)
+
 
 SAFE_TOOLS = {
     "system.health": {"name": "System health", "description": "Read NEXORA service health.", "risk": "read", "implemented": True},
@@ -306,6 +318,9 @@ async def _run_tool(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
         installed = db.execute("SELECT enabled FROM installed_tools WHERE tool_id=?", (tool_id,)).fetchone()
     if not installed or not installed["enabled"]:
         raise PermissionError(f"{tool_id} is not installed or is disabled by the user")
+    scoped = _TOOL_SCOPE.get()
+    if scoped is not None and tool_id not in scoped:
+        raise PermissionError(f"{tool_id} is outside the active skill permission scope")
     if name == "system_health":
         return {"status": "ok", "service": settings.app_name}
     if name == "memory_search":
@@ -370,6 +385,15 @@ def _tool_schema(provider: str) -> list[dict[str, Any]]:
         {"name": "skills_list", "description": "List installed NEXORA skill packs.", "parameters": {"type": "object", "properties": {}, "required": []}},
         {"name": "system_metrics", "description": "Read local platform and disk metrics.", "parameters": {"type": "object", "properties": {}, "required": []}},
     ]
+    tool_ids = {"system_health": "system.health", "memory_search": "memory.search",
+                "memory_save": "memory.save", "agents_list": "agents.list",
+                "workflows_list": "workflows.list", "tasks_list": "tasks.list",
+                "approvals_list": "approvals.list", "models_list": "models.list",
+                "skills_list": "skills.list", "system_metrics": "system.metrics"}
+    with connect() as db:
+        enabled = {r["tool_id"] for r in db.execute("SELECT tool_id FROM installed_tools WHERE enabled=1").fetchall()}
+    scope = _TOOL_SCOPE.get()
+    defs = [d for d in defs if tool_ids[d["name"]] in enabled and (scope is None or tool_ids[d["name"]] in scope)]
     if provider == "openai":
         return [{"type": "function", "name": d["name"], "description": d["description"],
                  "parameters": d["parameters"], "strict": False} for d in defs]
