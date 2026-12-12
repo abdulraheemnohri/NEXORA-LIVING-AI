@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, Bot, Check, ChevronRight, Cpu, Database, Download, GitBranch, Headphones, Laptop, Mic, Play, Plus, RefreshCw, ShieldCheck, Trash2, Volume2, X, HeartPulse } from "lucide-react";
+import { Activity, Bot, Check, ChevronRight, Cpu, Database, Download, GitBranch, Headphones, Laptop, Mic, Play, Plus, RefreshCw, ShieldCheck, Trash2, Volume2, X, HeartPulse, Puzzle, Plug, KeyRound } from "lucide-react";
 import { api, type Agent, type AgentTask, type Approval, type MemoryItem, type Metrics, type ModelStatus, type Workflow } from "./api";
 
-type Tab = "living" | "agents" | "workflows" | "approvals" | "memory" | "models" | "pc" | "voice" | "monitor";
+type Tab = "providers" | "living" | "agents" | "workflows" | "approvals" | "memory" | "models" | "pc" | "voice" | "monitor";
 const tabs: { id: Tab; label: string; icon: typeof Bot }[] = [
   { id: "living", label: "Living system", icon: HeartPulse },
   { id: "agents", label: "AI Agents", icon: Bot }, { id: "workflows", label: "Workflows", icon: GitBranch },
@@ -14,7 +14,7 @@ export default function ControlCenter() {
   return <section className="content-page">
     <div className="page-intro"><div className="section-icon"><GitBranch size={22}/></div><div><h2>AI operations center</h2><p>Agents, workflows, human approvals, voice and runtime monitoring.</p></div></div>
     <div className="control-tabs">{tabs.map(t=>{const Icon=t.icon;return <button key={t.id} className={tab===t.id?"control-tab active":"control-tab"} onClick={()=>setTab(t.id)}><Icon size={15}/>{t.label}</button>})}</div>
-    {tab==="living"&&<LivingSystem/>}{tab==="agents"&&<Agents/>}{tab==="workflows"&&<Workflows/>}{tab==="approvals"&&<Approvals/>}{tab==="memory"&&<KnowledgeMemory/>}{tab==="models"&&<Models/>}{tab==="pc"&&<PcControl/>}{tab==="voice"&&<Voice/>}{tab==="monitor"&&<Monitor/>}
+    {tab==="providers"&&<ProvidersTools/>}{tab==="living"&&<LivingSystem/>}{tab==="agents"&&<Agents/>}{tab==="workflows"&&<Workflows/>}{tab==="approvals"&&<Approvals/>}{tab==="memory"&&<KnowledgeMemory/>}{tab==="models"&&<Models/>}{tab==="pc"&&<PcControl/>}{tab==="voice"&&<Voice/>}{tab==="monitor"&&<Monitor/>}
   </section>;
 }
 
@@ -83,6 +83,54 @@ function LivingSystem(){
 
  {notice&&<p className="muted-note">{notice}</p>}{error&&<ErrorText>{error}</ErrorText>}
  <p className="muted-note">Current action registry: system.health, memory.search and memory.save. General AI reasoning, arbitrary code, browser automation and hardware-specific model execution are not yet connected to this worker.</p>
+ </>;
+}
+
+
+function ProvidersTools(){
+ const [providers,setProviders]=useState<import("./api").ProviderItem[]>([]);
+ const [selected,setSelected]=useState("none");
+ const [tools,setTools]=useState<import("./api").CapabilityTool[]>([]);
+ const [skills,setSkills]=useState<import("./api").CapabilitySkill[]>([]);
+ const [prompt,setPrompt]=useState("Review my current project and suggest the next useful task.");
+ const [result,setResult]=useState("");
+ const [error,setError]=useState("");
+ const [busy,setBusy]=useState("");
+ const load=useCallback(async()=>{try{const [p,t,s]=await Promise.all([api.providers(),api.capabilityTools(),api.capabilitySkills()]);setProviders(p.items);setSelected(p.selected_provider);setTools(t.items);setSkills(s.items);setError("")}catch(e){setError(err(e))}},[]);
+ useEffect(()=>{void load()},[load]);
+ async function choose(id:string){setBusy("provider");setError("");try{await api.selectProvider(id);await load()}catch(e){setError(err(e))}finally{setBusy("")}}
+ async function test(){setBusy("test");setError("");setResult("");try{const r=await api.testProvider() as {provider:string;model:string;response:string};setResult(r.provider+" · "+r.model+"\n"+r.response)}catch(e){setError(err(e))}finally{setBusy("")}}
+ async function installTool(id:string,enabled:boolean){setBusy(id);setError("");try{await api.installTool(id,enabled);await load()}catch(e){setError(err(e))}finally{setBusy("")}}
+ async function uninstallTool(id:string){setBusy(id);setError("");try{await api.uninstallTool(id);await load()}catch(e){setError(err(e))}finally{setBusy("")}}
+ async function installSkill(id:string,enabled:boolean){setBusy(id);setError("");try{await api.installSkill(id,enabled);await load()}catch(e){setError(err(e))}finally{setBusy("")}}
+ async function uninstallSkill(id:string){setBusy(id);setError("");try{await api.uninstallSkill(id);await load()}catch(e){setError(err(e))}finally{setBusy("")}}
+ async function runSkill(id:string){setBusy(id);setError("");setResult("");try{const r=await api.runCapabilitySkill(id,prompt) as {status:string;model:string;result:string};setResult(r.status+" · "+r.model+"\n"+r.result)}catch(e){setError(err(e))}finally{setBusy("")}}
+ const statusClass=(s:string)=>s==="configured"||s==="detected"?"tag success":s==="needs-credentials"?"tag warning":"tag neutral";
+ return <>
+ <Panel title="AI provider manager" subtitle="Choose the intelligence provider. Credentials remain in backend/.env and never pass through this dashboard.">
+ <div className="model-catalog">{providers.map(p=><div className="model-card" key={p.id}>
+  <div className="model-card-head"><div><b>{p.name}</b><small>{p.api} · {p.model||"model not configured"}</small></div><span className={statusClass(p.state)}>{p.state}</span></div>
+  <p>{p.note}</p>
+  <div className="model-meta">{p.capabilities.map(cap=><span key={cap}>{cap}</span>)}</div>
+  <div className="model-card-foot"><small>{p.integrated_capabilities.length} integrated · {p.pending_capabilities.length} pending</small>
+   <button className={p.selected?"mini-button":"secondary-button"} disabled={busy==="provider"||p.selected} onClick={()=>void choose(p.id)}>{p.selected?"Selected":"Select provider"}</button>
+  </div>
+  {p.credential_env&&<small>Credential variable: <code>{p.credential_env}</code></small>}
+ </div>)}</div>
+ <div className="inline-actions"><button className="primary-button" disabled={busy==="test"||selected==="none"} onClick={()=>void test()}><Plug size={15}/>{busy==="test"?"Testing…":"Test selected provider"}</button><button className="secondary-button" onClick={()=>void load()}><RefreshCw size={14}/> Refresh</button></div>
+ {result&&<pre className="result-output">{result}</pre>}
+ <p className="muted-note"><KeyRound size={13}/> Set keys in <code>backend/.env</code>: <code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code> or <code>GEMINI_API_KEY</code>. Set optional model names with <code>OPENAI_MODEL</code>, <code>ANTHROPIC_MODEL</code> or <code>GEMINI_MODEL</code>, then restart the backend. Never paste keys into chat or GitHub.</p>
+ </Panel>
+ <Panel title="Installable tools" subtitle="Only tested built-in tools can be installed and executed. Other platform tools remain visible but disabled until their runtime adapters exist.">
+ {tools.map(t=><div className="approval-row" key={t.id}><div><b>{t.name}</b><p>{t.description}</p><small>{t.id} · {t.risk}</small></div><span className={t.installed&&t.enabled?"tag success":t.installable?"tag neutral":"tag warning"}>{!t.installable?"Runtime pending":t.installed?(t.enabled?"Installed":"Disabled"):"Not installed"}</span><div className="inline-actions">{t.installable&&(!t.installed||!t.enabled)&&<button className="mini-button" disabled={!!busy} onClick={()=>void installTool(t.id,true)}>{t.installed?"Enable":"Install"}</button>}{t.installable&&t.installed&&t.enabled&&<button className="mini-button" disabled={!!busy} onClick={()=>void installTool(t.id,false)}>Disable</button>}{t.installable&&t.installed&&<button className="mini-button danger" disabled={!!busy} onClick={()=>void uninstallTool(t.id)}>Uninstall</button>}</div></div>)}
+ </Panel>
+ <Panel title="Skills library" subtitle="Install reusable skill packs. Skills can only use the safe tools listed in their manifest.">
+ <Field label="Task for the selected skill"><textarea rows={3} value={prompt} onChange={e=>setPrompt(e.target.value)}/></Field>
+ {skills.map(s=><div className="approval-row" key={s.id}><div><b>{s.name}</b><p>{s.description}</p><small>{s.tools.join(" · ")}</small></div><span className={s.installed&&s.enabled?"tag success":"tag neutral"}>{s.installed?(s.enabled?"Installed":"Disabled"):"Available"}</span><div className="inline-actions">{!s.installed&&<button className="mini-button" disabled={!!busy} onClick={()=>void installSkill(s.id,true)}>Install</button>}{s.installed&&!s.enabled&&<button className="mini-button" disabled={!!busy} onClick={()=>void installSkill(s.id,true)}>Enable</button>}{s.installed&&s.enabled&&<button className="mini-button" disabled={!!busy||!prompt.trim()} onClick={()=>void runSkill(s.id)}><Play size={14}/> Run</button>}{s.installed&&<button className="mini-button danger" disabled={!!busy} onClick={()=>void uninstallSkill(s.id)}>Uninstall</button>}</div></div>)}
+ {result&&<pre className="result-output">{result}</pre>}
+ </Panel>
+ {error&&<ErrorText>{error}</ErrorText>}
+ <p className="muted-note">Hermes is an optional separate agent runtime; its complete browser, terminal, messaging, plugin and subagent toolsets are not automatically installed by NEXORA. Gemma models require a verified local NSEE loader. These capabilities are not falsely marked as active.</p>
  </>;
 }
 
