@@ -10,6 +10,7 @@
 - Synthetic in-memory file-reader tests cover valid header/payload reads and out-of-bounds requests.
 - Bounded caller-owned arena allocator with power-of-two alignment checks.
 - Float32 reference operators: add, multiply, SiLU, RMSNorm and matrix multiplication.
+- Symmetric per-tensor signed-int8 quantization and int8-by-int8 reference matrix multiplication with float32 output, scale validation and overflow-safe shape checks.
 - CMake build and CTest unit suite.
 - Backend host inventory endpoint reports CPU ISA flags and conservative accelerator/toolchain hints.
 - CI builds and tests the native C runtime on Linux.
@@ -19,7 +20,7 @@
 - Full transformer graph importer and executor.
 - Tokenizer and architecture/config parser.
 - Shard manifest discovery/validation, tokenizer/config import, graph construction and inference. The new file reader can fetch bounded tensor ranges through a callback, but no OS-specific file adapter, shard index resolver or model execution path is integrated yet.
-- Quantized integer kernels and model quantization loaders.
+- Per-channel/group quantization, packed low-bit formats (int4/int2), calibration tooling and model quantization loaders.
 - Hexagon v81 target compiler integration, DSP image loader and device RPC.
 - HVX/HMX kernels, VTCM allocator and DMA queues.
 - Qwen4 exact config/parser and Gated DeltaNet recurrent kernel.
