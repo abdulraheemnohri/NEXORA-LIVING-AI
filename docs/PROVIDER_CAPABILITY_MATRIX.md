@@ -72,3 +72,35 @@ The following are capability targets, not currently executable NEXORA tools:
 - Gemma local inference, vision/audio adapters and on-device generation.
 
 These features require separate adapters, host runtimes, model/account eligibility, permissions and tests. The capability registry deliberately distinguishes a provider's upstream feature from a feature actually integrated and enabled in NEXORA.
+
+## Gemma 4 catalog
+
+The Hugging Face catalog includes Gemma 4 E2B, E4B, 12B Unified and 26B A4B checkpoints. The official model cards describe:
+- E2B/E4B: 128K context; text and image inputs; audio input for ASR/translation; video understanding through frame input; function calling; reasoning and coding.
+- 12B Unified: 256K context; multimodal input including audio.
+- 26B A4B: sparse MoE with approximately 25.2B total and 3.8B active parameters; image/video-frame input and tool calling.
+- Gemma 4 models support multilingual use and have Apache-2.0 model cards.
+
+The model catalog exposes modalities, context and a hardware note. The effective/active parameter count must not be mistaken for full checkpoint size or runtime memory. The 6 GB mobile device profile must not attempt full-precision Gemma 4 E2B/E4B execution. A quantized model still requires a validated tokenizer, graph loader, multimodal operators, memory planner and NSEE backend before use.
+
+Official model cards:
+- https://huggingface.co/google/gemma-4-E2B-it
+- https://huggingface.co/google/gemma-4-E4B-it
+- https://huggingface.co/google/gemma-4-12B-it
+- https://huggingface.co/google/gemma-4-26B-A4B-it
+
+## Hermes skill and plugin installation
+
+When Hermes Agent is installed independently, its own manager can discover and install community skills after a security scan:
+
+```text
+hermes tools
+hermes skills browse
+hermes skills search <keyword>
+hermes skills install <catalog-source/path>
+hermes plugins
+```
+
+The exact catalog slug must be copied from Hermes' own browse/search output. Do not guess package names. Inspect the skill/plugin source, declared permissions, license and execution environment before enabling it. Terminal, browser vault, computer use, messaging, cron and remote MCP tools require explicit per-tool enablement and a suitable sandbox/runtime.
+
+NEXORA's current built-in six skills and three local tools are installed automatically in its own SQLite registry. Hermes catalog skills/plugins remain external and are not silently installed into the user's machine by a backend API.
