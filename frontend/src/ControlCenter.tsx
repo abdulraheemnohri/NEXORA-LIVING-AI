@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, Bot, Check, ChevronRight, Cpu, Database, Download, GitBranch, Headphones, Mic, Play, Plus, RefreshCw, ShieldCheck, Trash2, Volume2, X } from "lucide-react";
+import { Activity, Bot, Check, ChevronRight, Cpu, Database, Download, GitBranch, Headphones, Laptop, Mic, Play, Plus, RefreshCw, ShieldCheck, Trash2, Volume2, X } from "lucide-react";
 import { api, type Agent, type AgentTask, type Approval, type MemoryItem, type Metrics, type ModelStatus, type Workflow } from "./api";
 
-type Tab = "agents" | "workflows" | "approvals" | "memory" | "models" | "voice" | "monitor";
+type Tab = "agents" | "workflows" | "approvals" | "memory" | "models" | "pc" | "voice" | "monitor";
 const tabs: { id: Tab; label: string; icon: typeof Bot }[] = [
   { id: "agents", label: "AI Agents", icon: Bot }, { id: "workflows", label: "Workflows", icon: GitBranch },
-  { id: "approvals", label: "Approvals", icon: ShieldCheck }, { id: "memory", label: "Knowledge memory", icon: Database }, { id: "models", label: "Model manager", icon: Cpu },
+  { id: "approvals", label: "Approvals", icon: ShieldCheck }, { id: "memory", label: "Knowledge memory", icon: Database }, { id: "models", label: "Model manager", icon: Cpu }, { id: "pc", label: "PC control", icon: Laptop },
   { id: "voice", label: "Voice", icon: Headphones }, { id: "monitor", label: "Live monitor", icon: Activity },
 ];
 export default function ControlCenter() {
@@ -13,11 +13,20 @@ export default function ControlCenter() {
   return <section className="content-page">
     <div className="page-intro"><div className="section-icon"><GitBranch size={22}/></div><div><h2>AI operations center</h2><p>Agents, workflows, human approvals, voice and runtime monitoring.</p></div></div>
     <div className="control-tabs">{tabs.map(t=>{const Icon=t.icon;return <button key={t.id} className={tab===t.id?"control-tab active":"control-tab"} onClick={()=>setTab(t.id)}><Icon size={15}/>{t.label}</button>})}</div>
-    {tab==="agents"&&<Agents/>}{tab==="workflows"&&<Workflows/>}{tab==="approvals"&&<Approvals/>}{tab==="memory"&&<KnowledgeMemory/>}{tab==="models"&&<Models/>}{tab==="voice"&&<Voice/>}{tab==="monitor"&&<Monitor/>}
+    {tab==="agents"&&<Agents/>}{tab==="workflows"&&<Workflows/>}{tab==="approvals"&&<Approvals/>}{tab==="memory"&&<KnowledgeMemory/>}{tab==="models"&&<Models/>}{tab==="pc"&&<PcControl/>}{tab==="voice"&&<Voice/>}{tab==="monitor"&&<Monitor/>}
   </section>;
 }
 
-function KnowledgeMemory(){
+
+function PcControl(){
+ const [base,setBase]=useState("http://127.0.0.1:8765"),[token,setToken]=useState(""),[data,setData]=useState<Record<string,unknown>|null>(null),[processes,setProcesses]=useState<Record<string,unknown>[]>([]),[app,setApp]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ async function call(path:string,init:RequestInit={}){const response=await fetch(base.replace(/\\/+$/,"")+path,{...init,headers:{"Content-Type":"application/json","Authorization":`Bearer ${token}`,...init.headers}});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(typeof body.detail==="string"?body.detail:`PC agent error ${response.status}`);return body}
+ async function refresh(){setBusy(true);setError("");try{const [sys,procs]=await Promise.all([call("/system"),call("/processes?limit=30")]);setData(sys);setProcesses((procs as {items:Record<string,unknown>[]}).items)}catch(e){setError(err(e))}finally{setBusy(false)}}
+ async function launch(){setError("");try{await call("/apps/launch",{method:"POST",body:JSON.stringify({app})});setError("Launch request sent to the allow-listed PC agent.")}catch(e){setError(err(e))}}
+ const mem=data?.memory as {total:number;available:number;percent:number}|undefined,disk=data?.home_disk as {total:number;free:number}|undefined;
+ return <><Panel title="Paired PC agent" subtitle="Connect to the separately installed Windows/Linux companion. Token stays in this page session and is not saved."><Field label="Agent URL"><input value={base} onChange={e=>setBase(e.target.value)}/></Field><Field label="Bearer token"><input type="password" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)} placeholder="Paste local PC agent token"/></Field><button className="primary-button" disabled={busy||!token.trim()} onClick={()=>void refresh()}><RefreshCw size={15}/> {busy?"Connecting…":"Connect and read status"}</button>{data&&<><div className="metric-grid"><Metric label="CPU" value={String(data.cpu_percent)+"%"}/><Metric label="RAM used" value={mem?mem.percent+"%":"N/A"}/><Metric label="Disk free" value={disk?(disk.free/1024**3).toFixed(1)+" GB":"N/A"}/></div><div className="capability"><span>Host</span><b>{String(data.hostname)} · {String(data.platform)}</b></div><div className="capability"><span>CPU cores</span><b>{String(data.cpu_count)}</b></div><Field label="Launch configured application (friendly name)"><input value={app} onChange={e=>setApp(e.target.value)} placeholder="e.g. notepad"/></Field><button className="secondary-button" disabled={!app.trim()} onClick={()=>void launch()}><Play size={14}/> Launch allow-listed app</button><h4>Top processes by memory</h4>{processes.map((p,i)=><div className="capability" key={String(p.pid??i)}><span>{String(p.name)} · PID {String(p.pid)}</span><b>{(Number(p.memory_bytes||0)/1024**2).toFixed(0)} MB</b></div>)}</>}{error&&<ErrorText>{error}</ErrorText>}</Panel><p className="muted-note">The PC agent has no arbitrary shell, PowerShell, registry, admin or destructive file operations. Keep it on localhost. Do not expose it over a network.</p></>;
+}
+\nfunction KnowledgeMemory(){
  const [items,setItems]=useState<MemoryItem[]>([]),[content,setContent]=useState(""),[kind,setKind]=useState("note"),[query,setQuery]=useState(""),[error,setError]=useState("");
  const load=useCallback(async(q=query)=>{try{setItems((await api.memories(q)).items);setError("")}catch(e){setError(err(e))}},[query]);
  useEffect(()=>{void load("")},[]);
