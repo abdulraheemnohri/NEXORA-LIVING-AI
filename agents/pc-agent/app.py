@@ -6,6 +6,8 @@ import json, os, platform, shutil, subprocess
 from pathlib import Path
 from typing import Optional
 import psutil
+from dotenv import load_dotenv
+load_dotenv(Path(__file__).with_name('.env'))
 from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
