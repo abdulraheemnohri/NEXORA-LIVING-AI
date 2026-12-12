@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from contextlib import asynccontextmanager
 import asyncio
+import httpx
 from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
 from .database import init_db
@@ -63,7 +64,10 @@ async def chat(request: ChatRequest):
     if not content:
         raise HTTPException(status_code=422, detail="Message cannot be empty")
     add_message(request.conversation_id, "user", content)
-    answer, model, mode = await generate([{"role": "system", "content": SYSTEM_PROMPT}, *recent_messages(request.conversation_id)])
+    try:
+        answer, model, mode = await generate([{"role": "system", "content": SYSTEM_PROMPT}, *recent_messages(request.conversation_id)])
+    except (httpx.HTTPError, KeyError, ValueError) as exc:
+        raise HTTPException(status_code=502, detail=f"Selected provider request failed: {str(exc)[:500]}") from exc
     add_message(request.conversation_id, "assistant", answer)
     return ChatResponse(
         conversation_id=request.conversation_id,
