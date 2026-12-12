@@ -15,7 +15,8 @@ export type Metrics = { platform: string; python: string; uptime_seconds: number
 export type LivingConfig = { enabled: boolean; active_hours_per_day: number; maintenance_start: string; timezone: string; poll_interval_seconds: number };
 export type LivingTask = { id: number; title: string; instruction: string; action: string; parameters: Record<string, unknown>; status: string; result?: unknown; error?: string; created_at: string };
 export type LivingStatus = { system: string; operating: { state: string; local_time: string; timezone: string; active_hours_per_day: number; maintenance_start: string; maintenance_minutes: number }; worker: { enabled: boolean; last_heartbeat: string | null }; queue: Record<string, number>; safe_actions: string[]; inference: string };
-\nconst DEFAULT_API = "http://127.0.0.1:8000";
+
+const DEFAULT_API = "http://127.0.0.1:8000";
 export function getApiBase(): string {
   const saved = localStorage.getItem("nexora.apiBase");
   return (saved || DEFAULT_API).trim().replace(/\/+$/, "");
@@ -35,7 +36,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   return payload as T;
 }
-const post = (path: string, body?: unknown) => request<never>(path, { method: "POST", body: JSON.stringify(body ?? {}) });\nconst put = (path: string, body: unknown) => request<never>(path, { method: "PUT", body: JSON.stringify(body) });
+const post = (path: string, body?: unknown) => request<never>(path, { method: "POST", body: JSON.stringify(body ?? {}) });
+const put = (path: string, body: unknown) => request<never>(path, { method: "PUT", body: JSON.stringify(body) });
 export const api = {
   health: () => request<Health>("/api/health"),
   conversations: () => request<{ items: Conversation[] }>("/api/conversations"),
@@ -60,7 +62,14 @@ export const api = {
   downloadModel: (id: string) => post(`/api/models/${encodeURIComponent(id)}/download`),
   hardware: () => request<HardwareInventory>("/api/hardware"),
   testModel: () => post("/api/models/test"),
-  metrics: () => request<Metrics>("/api/system/metrics"),\n  livingStatus: () => request<LivingStatus>("/api/living/status"),\n  livingConfig: () => request<LivingConfig>("/api/living/config"),\n  updateLivingConfig: (config: LivingConfig) => put("/api/living/config", config),\n  livingTasks: () => request<{ items: LivingTask[] }>("/api/living/tasks"),\n  enqueueLivingTask: (task: { title: string; instruction: string; action: string; parameters: Record<string, unknown>; requires_approval: boolean }) => request<LivingTask>("/api/living/tasks", { method: "POST", body: JSON.stringify(task) }),\n  decideLivingTask: (id: number, decision: "approved" | "rejected") => post(`/api/living/tasks/${id}/decision?decision=${decision}`),\n  cancelLivingTask: (id: number) => post(`/api/living/tasks/${id}/cancel`),
+  metrics: () => request<Metrics>("/api/system/metrics"),
+  livingStatus: () => request<LivingStatus>("/api/living/status"),
+  livingConfig: () => request<LivingConfig>("/api/living/config"),
+  updateLivingConfig: (config: LivingConfig) => put("/api/living/config", config),
+  livingTasks: () => request<{ items: LivingTask[] }>("/api/living/tasks"),
+  enqueueLivingTask: (task: { title: string; instruction: string; action: string; parameters: Record<string, unknown>; requires_approval: boolean }) => request<LivingTask>("/api/living/tasks", { method: "POST", body: JSON.stringify(task) }),
+  decideLivingTask: (id: number, decision: "approved" | "rejected") => post(`/api/living/tasks/${id}/decision?decision=${decision}`),
+  cancelLivingTask: (id: number) => post(`/api/living/tasks/${id}/cancel`),
 };
 
 export type HardwareInventory = {
