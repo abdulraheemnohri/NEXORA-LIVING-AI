@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Activity, Bot, Check, ChevronRight, Cpu, Database, Download, GitBranch, Headphones, Laptop, Mic, Play, Plus, RefreshCw, ShieldCheck, Trash2, Volume2, X, HeartPulse, Clock3 } from "lucide-react";
+import { Activity, Bot, Check, ChevronRight, Cpu, Database, Download, GitBranch, Headphones, Laptop, Mic, Play, Plus, RefreshCw, ShieldCheck, Trash2, Volume2, X, HeartPulse } from "lucide-react";
 import { api, type Agent, type AgentTask, type Approval, type MemoryItem, type Metrics, type ModelStatus, type Workflow } from "./api";
 
 type Tab = "living" | "agents" | "workflows" | "approvals" | "memory" | "models" | "pc" | "voice" | "monitor";
-const tabs: { id: Tab; label: string; icon: typeof Bot }[] = [\n  { id: "living", label: "Living system", icon: HeartPulse },
+const tabs: { id: Tab; label: string; icon: typeof Bot }[] = [
+  { id: "living", label: "Living system", icon: HeartPulse },
   { id: "agents", label: "AI Agents", icon: Bot }, { id: "workflows", label: "Workflows", icon: GitBranch },
   { id: "approvals", label: "Approvals", icon: ShieldCheck }, { id: "memory", label: "Knowledge memory", icon: Database }, { id: "models", label: "Native silicon", icon: Cpu }, { id: "pc", label: "PC control", icon: Laptop },
   { id: "voice", label: "Voice", icon: Headphones }, { id: "monitor", label: "Live monitor", icon: Activity },
@@ -62,7 +63,8 @@ function LivingSystem(){
  <p className="muted-note">Current action registry: system.health, memory.search and memory.save. General AI reasoning, arbitrary code, browser automation and hardware-specific model execution are not yet connected to this worker.</p>
  </>;
 }
-\nfunction PcControl(){
+
+function PcControl(){
  const [base,setBase]=useState("http://127.0.0.1:8765"),[token,setToken]=useState(""),[data,setData]=useState<Record<string,unknown>|null>(null),[processes,setProcesses]=useState<Record<string,unknown>[]>([]),[app,setApp]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  async function call(path:string,init:RequestInit={}){const response=await fetch(base.replace(/\/+$/,"")+path,{...init,headers:{"Content-Type":"application/json","Authorization":`Bearer ${token}`,...init.headers}});const body=await response.json().catch(()=>({}));if(!response.ok)throw new Error(typeof body.detail==="string"?body.detail:`PC agent error ${response.status}`);return body}
  async function refresh(){setBusy(true);setError("");try{const [sys,procs]=await Promise.all([call("/system"),call("/processes?limit=30")]);setData(sys);setProcesses((procs as {items:Record<string,unknown>[]}).items)}catch(e){setError(err(e))}finally{setBusy(false)}}
