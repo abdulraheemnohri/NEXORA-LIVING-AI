@@ -36,6 +36,15 @@ def download_status():
         return {"items": {key: dict(value) for key, value in _jobs.items()}}
 
 
+
+def queue_download(model_key: str):
+    with _lock:
+        current = _jobs.get(model_key, {})
+        if current.get("status") in {"queued", "downloading", "downloaded-not-executable"}:
+            return dict(current)
+        _jobs[model_key] = {"status": "queued", "repo_id": MODELS[model_key]["repo_id"]}
+        return dict(_jobs[model_key])
+
 def download_model(model_key: str):
     model = MODELS[model_key]
     target = (_ROOT / model_key).resolve()
