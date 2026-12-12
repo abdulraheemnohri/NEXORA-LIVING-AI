@@ -380,8 +380,12 @@ async def capabilities_skill_run(skill_id: str, item: SkillRunInput):
         )},
         {"role": "user", "content": item.prompt},
     ]
+    from .provider_runtime import set_tool_scope, reset_tool_scope
+    scope_token = set_tool_scope(skill["tools"])
     try:
         answer, model, mode = await generate(messages)
     except Exception as exc:
         raise HTTPException(502, f"Skill inference failed: {str(exc)[:500]}") from exc
+    finally:
+        reset_tool_scope(scope_token)
     return {"skill_id": skill_id, "status": mode, "model": model, "result": answer}
