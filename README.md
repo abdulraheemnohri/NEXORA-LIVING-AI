@@ -44,7 +44,7 @@ Memory design uses on-chip SRAM/TCM as a bounded tile/scratch budget, not as sto
 
 ## Setup
 
-The existing application foundation currently has a Linux install/start workflow. Windows-native packaging and the hardware-specific SDK build chains are separate implementation work.
+The repository supports Linux shell setup and a Windows Task Scheduler supervisor. Hardware-specific SDK build chains remain separate implementation work.
 
 Requirements for the current Linux app foundation: Python 3.11+, Node.js 20+, npm and git.
 
@@ -77,3 +77,19 @@ cd ../frontend && npm install && npm test && npm run build
 ```
 
 Hardware verification must additionally record exact SoC, board, OS, driver, firmware, SDK/compiler versions, kernel tests, numerical tolerances, memory use, thermal state and benchmark methodology.
+
+## Living operations loop
+
+NEXORA includes a persistent user-command task queue, SQLite-backed task state, heartbeat monitoring, a configurable operating schedule and an audit trail. Default operation is 22 active hours per day with a 2-hour maintenance window at 02:00 Asia/Karachi; configure 24 hours if desired. The built-in worker currently executes only `system.health`, `memory.search` and `memory.save`. Other actions are rejected or remain proposals until their tools and permissions are implemented.
+
+- [Living operations loop and API](docs/AI_OPERATIONS_CENTER.md)
+- [Windows continuous local operation](docs/WINDOWS_CONTINUOUS_OPERATION.md)
+
+### Windows setup
+
+On Windows 10/11 with Python 3.11+ and Node.js 20+:
+```powershell
+Set-ExecutionPolicy -Scope Process Bypass
+.\scripts\windows\Install-Nexora.ps1
+```
+This registers a current-user Task Scheduler startup task and restarts failed local processes. It requires the user session to be logged in and keeps the API bound to localhost.
