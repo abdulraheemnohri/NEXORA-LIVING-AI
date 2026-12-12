@@ -70,6 +70,7 @@ export const api = {
   enqueueLivingTask: (task: { title: string; instruction: string; action: string; parameters: Record<string, unknown>; requires_approval: boolean }) => request<LivingTask>("/api/living/tasks", { method: "POST", body: JSON.stringify(task) }),
   decideLivingTask: (id: number, decision: "approved" | "rejected") => post(`/api/living/tasks/${id}/decision?decision=${decision}`),
   cancelLivingTask: (id: number) => post(`/api/living/tasks/${id}/cancel`),
+  retryLivingTask: (id: number) => post(`/api/living/tasks/${id}/retry`),
 };
 
 export type HardwareInventory = {
