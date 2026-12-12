@@ -4,8 +4,7 @@
 
 typedef struct parser { const uint8_t *p; size_t n, i; } parser;
 
-static void ws(parser *p) { while (p->i < p->n && (p->p[p->i]==' ' || p->p[p->i]=='
-' || p->p[p->i]=='\r' || p->p[p->i]=='\t')) ++p->i; }
+static void ws(parser *p) { while (p->i < p->n && (p->p[p->i]==' ' || p->p[p->i]=='\n' || p->p[p->i]=='\r' || p->p[p->i]=='\t')) ++p->i; }
 static int take(parser *p, uint8_t c) { ws(p); if (p->i >= p->n || p->p[p->i] != c) return 0; ++p->i; return 1; }
 static int hex4(parser *p, uint32_t *v) {
     unsigned k; uint32_t x=0;
@@ -19,8 +18,7 @@ static int string_value(parser *p, char *out, size_t cap) {
         if(c<0x20)return 0;
         if(c=='\\'){ uint32_t u; if(p->i>=p->n)return 0; c=p->p[p->i++];
             if(c=='"'||c=='\\'||c=='/'){}
-            else if(c=='b')c='\b'; else if(c=='f')c='\f'; else if(c=='n')c='
-'; else if(c=='r')c='\r'; else if(c=='t')c='\t';
+            else if(c=='b')c='\b'; else if(c=='f')c='\f'; else if(c=='n')c='\n'; else if(c=='r')c='\r'; else if(c=='t')c='\t';
             else if(c=='u'){ if(!hex4(p,&u) || u>0x7f)return 0; c=(uint8_t)u; }
             else return 0;
         }
