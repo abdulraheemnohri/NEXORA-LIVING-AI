@@ -100,6 +100,18 @@ MODELS = {
         "description": "Compact embedding model for English semantic retrieval.",
         "download_allowed": True,
     },
+    "mobilemoe-s-13b": {
+        "repo_id": "facebook/MobileMoE-S-SFT",
+        "name": "MobileMoE-S 1.3B (272M active)",
+        "task": "chat / sparse MoE kernel validation",
+        "parameters": "1.3B total / 272M active",
+        "architecture": "mobilemoe",
+        "license": "fair-noncommercial-research-license",
+        "gated": False,
+        "languages": ["English"],
+        "description": "Research-only on-device MoE reference: 60 routed experts, top-4 active, 20 layers. Download remains disabled pending explicit license review; NSEE must implement the architecture in native C and must not use its ExecuTorch package.",
+        "download_allowed": False,
+    },
     "functiongemma-270m": {
         "repo_id": "google/functiongemma-270m-it",
         "name": "FunctionGemma 270M IT",
