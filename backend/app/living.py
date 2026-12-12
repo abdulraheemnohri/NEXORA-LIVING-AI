@@ -153,7 +153,124 @@ def decide_task(task_id, decision):
     return task_view(task_id)
 
 
-def recover_interrupted_tasks():
+
+class SkillInput(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    description: str = Field(min_length=1, max_length=1000)
+    steps: list[dict[str, Any]] = Field(min_length=1, max_length=10)
+
+
+def skill_view(skill_id):
+    item = one("SELECT * FROM living_skills WHERE id=?", (skill_id,))
+    if item:
+        item["definition"] = json.loads(item["definition"])
+        if item.get("test_report"):
+            item["test_report"] = json.loads(item["test_report"])
+    return item
+
+
+def validate_skill_steps(steps):
+    errors = []
+    if not isinstance(steps, list) or not 1 <= len(steps) <= 10:
+        return ["A skill must contain between 1 and 10 steps"]
+    for index, step in enumerate(steps):
+        if not isinstance(step, dict):
+            errors.append(f"Step {index + 1}: expected an object")
+            continue
+        action = step.get("action")
+        params = step.get("parameters", {})
+        if action not in SAFE_ACTIONS:
+            errors.append(f"Step {index + 1}: action is not in the safe built-in registry")
+            continue
+        if not isinstance(params, dict):
+            errors.append(f"Step {index + 1}: parameters must be an object")
+            continue
+        if action == "memory.save" and not str(params.get("content", "")).strip():
+            errors.append(f"Step {index + 1}: memory.save requires parameters.content")
+        if action == "memory.search" and not str(params.get("query", "")).strip():
+            errors.append(f"Step {index + 1}: memory.search requires parameters.query")
+    return errors
+
+
+def create_skill(item):
+    errors = validate_skill_steps(item.steps)
+    if errors:
+        raise HTTPException(422, "; ".join(errors))
+    with connect() as db:
+        cur = db.execute(
+            "INSERT INTO living_skills(name,description,definition,status,version,created_at,updated_at) VALUES(?,?,?,'draft',1,?,?)",
+            (item.name.strip(), item.description.strip(), json.dumps(item.steps), now_utc(), now_utc()),
+        )
+        skill_id = cur.lastrowid
+    audit("skill.created", None, f"skill_id={skill_id}")
+    return skill_view(skill_id)
+
+
+def test_skill(skill_id):
+    item = skill_view(skill_id)
+    if not item:
+        raise HTTPException(404, "Skill not found")
+    if item["status"] not in {"draft", "tested"}:
+        raise HTTPException(409, "Only draft skills can be tested")
+    errors = validate_skill_steps(item["definition"])
+    report = {"passed": not errors, "mode": "static-dry-run", "steps_checked": len(item["definition"]),
+              "errors": errors, "executed": False, "note": "No action was executed during validation."}
+    status = "tested" if not errors else "draft"
+    with connect() as db:
+        db.execute("UPDATE living_skills SET status=?,test_report=?,updated_at=? WHERE id=?",
+                   (status, json.dumps(report), now_utc(), skill_id))
+    audit("skill.tested", None, f"skill_id={skill_id};passed={not errors}")
+    return skill_view(skill_id)
+
+
+def decide_skill(skill_id, decision):
+    if decision not in {"approved", "rejected"}:
+        raise HTTPException(422, "Decision must be approved or rejected")
+    item = skill_view(skill_id)
+    if not item or item["status"] != "tested" or not item["test_report"] or not item["test_report"].get("passed"):
+        raise HTTPException(409, "Only a successfully tested skill can be approved")
+    next_status = "approved" if decision == "approved" else "rejected"
+    with connect() as db:
+        db.execute("UPDATE living_skills SET status=?,updated_at=? WHERE id=?",
+                   (next_status, now_utc(), skill_id))
+    audit(f"skill.{decision}", None, f"skill_id={skill_id}")
+    return skill_view(skill_id)
+
+
+def activate_skill(skill_id):
+    item = skill_view(skill_id)
+    if not item:
+        raise HTTPException(404, "Skill not found")
+    if item["status"] != "approved":
+        raise HTTPException(409, "Skill requires successful tests and user approval before activation")
+    with connect() as db:
+        db.execute("UPDATE living_skills SET status='active',updated_at=? WHERE id=?",
+                   (now_utc(), skill_id))
+    audit("skill.activated", None, f"skill_id={skill_id};version={item['version']}")
+    return skill_view(skill_id)
+
+
+def run_skill(skill_id):
+    item = skill_view(skill_id)
+    if not item:
+        raise HTTPException(404, "Skill not found")
+    if item["status"] != "active":
+        raise HTTPException(409, "Only active skills can be run")
+    created = []
+    with connect() as db:
+        for index, step in enumerate(item["definition"]):
+            cur = db.execute(
+                """INSERT INTO living_tasks(title,instruction,action,parameters,status,created_at,updated_at)
+                   VALUES(?,?,?,?, 'queued', ?, ?)""",
+                (f"{item['name']} · step {index + 1}", item["description"], step["action"],
+                 json.dumps(step.get("parameters", {})), now_utc(), now_utc()),
+            )
+            created.append(cur.lastrowid)
+    audit("skill.run_requested", None, f"skill_id={skill_id};task_ids={created}")
+    return {"skill_id": skill_id, "status": "queued", "task_ids": created}
+
+
+\ndef recover_interrupted_tasks():
     """Never replay a possibly side-effecting task automatically after a crash."""
     with connect() as db:
         interrupted = db.execute("SELECT id FROM living_tasks WHERE status='running'").fetchall()
@@ -338,6 +455,42 @@ def retry(task_id: int):
 @router.post("/tasks/{task_id}/cancel")
 def cancel(task_id: int):
     return cancel_task(task_id)
+
+
+
+@router.get("/skills")
+def skills_list():
+    items = rows("SELECT * FROM living_skills ORDER BY id DESC LIMIT 100")
+    for item in items:
+        item["definition"] = json.loads(item["definition"])
+        if item.get("test_report"):
+            item["test_report"] = json.loads(item["test_report"])
+    return {"items": items}
+
+
+@router.post("/skills")
+def skills_create(item: SkillInput):
+    return create_skill(item)
+
+
+@router.post("/skills/{skill_id}/test")
+def skills_test(skill_id: int):
+    return test_skill(skill_id)
+
+
+@router.post("/skills/{skill_id}/decision")
+def skills_decision(skill_id: int, decision: str):
+    return decide_skill(skill_id, decision)
+
+
+@router.post("/skills/{skill_id}/activate")
+def skills_activate(skill_id: int):
+    return activate_skill(skill_id)
+
+
+@router.post("/skills/{skill_id}/run")
+def skills_run(skill_id: int):
+    return run_skill(skill_id)
 
 
 @router.get("/audit")
