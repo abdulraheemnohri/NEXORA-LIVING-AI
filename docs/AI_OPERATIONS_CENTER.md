@@ -59,3 +59,11 @@ Restart the backend after changing configuration.
 
 ## Android / LAN use
 For a physical Android device, configure a trusted LAN address and explicit CORS origins on the backend. Do not bind to all interfaces or expose port 8000 without adding authentication, TLS and firewall restrictions.
+
+## Self-growth and skill lifecycle
+- Users can define reusable declarative skills from the safe built-in action registry.
+- Skill lifecycle: draft → static dry-run test → explicit user approval → activation → user-triggered run.
+- Static testing validates action names, parameter shapes and bounds; it does not execute the skill.
+- Active skills can only compose `system.health`, `memory.search` and `memory.save` until additional adapters are implemented and independently permissioned.
+- Skills cannot install arbitrary code, alter the trusted policy kernel (System 1), or expand their own permissions.
+- Running an active skill enqueues its steps into the persistent task queue; the operating scheduler processes them.
