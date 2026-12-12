@@ -100,8 +100,8 @@ def selected_provider() -> str:
 
 
 def select_provider(provider: str) -> str:
-    if provider not in PROVIDERS and provider != "none":
-        raise ValueError("Unknown provider")
+    if provider not in {"openai", "anthropic", "gemini", "none"}:
+        raise ValueError("This entry is a local agent/model runtime, not a chat provider adapter yet.")
     with connect() as db:
         db.execute("INSERT INTO provider_settings(key,value,updated_at) VALUES('selected_provider',?,?) "
                    "ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at",
@@ -374,8 +374,12 @@ async def _gemini(messages: list[dict[str, str]], key: str, model: str) -> str:
 async def generate(messages: list[dict[str, str]]) -> tuple[str, str, str]:
     provider = selected_provider()
     if provider not in {"openai", "anthropic", "gemini"}:
-        return ("No cloud provider selected. Choose OpenAI, Anthropic or Gemini and configure its API key, "
-                "or connect a validated local NSEE runtime.", "none", "setup")
+        if provider == "none":
+            return ("No cloud provider selected. Choose OpenAI, Anthropic or Gemini and configure its API key, "
+                    "or connect a validated local NSEE runtime.", "none", "setup")
+        return (f"{PROVIDERS.get(provider, {}).get('name', provider)} is a separate runtime/model family, "
+                "not a compatible text API adapter yet. Its tools and model execution remain disabled until "
+                "a verified bridge is installed.", "none", "unavailable")
     key = _key(provider)
     if not key:
         env = PROVIDERS[provider]["key_env"]
