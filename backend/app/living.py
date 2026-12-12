@@ -153,6 +153,33 @@ def decide_task(task_id, decision):
     return task_view(task_id)
 
 
+def recover_interrupted_tasks():
+    """Never replay a possibly side-effecting task automatically after a crash."""
+    with connect() as db:
+        interrupted = db.execute("SELECT id FROM living_tasks WHERE status='running'").fetchall()
+        if interrupted:
+            db.execute(
+                "UPDATE living_tasks SET status='interrupted',error=?,updated_at=? WHERE status='running'",
+                ("Worker stopped before a completion receipt was committed; review before retry.", now_utc()),
+            )
+    for row in interrupted:
+        audit("task.interrupted", row["id"], "Recovered at process startup; not auto-replayed")
+
+
+def retry_task(task_id):
+    with connect() as db:
+        cur = db.execute(
+            """UPDATE living_tasks SET status='queued',result=NULL,error=NULL,
+               started_at=NULL,finished_at=NULL,updated_at=?
+               WHERE id=? AND status IN ('failed','interrupted')""",
+            (now_utc(), task_id),
+        )
+    if not cur.rowcount:
+        raise HTTPException(409, "Only failed or interrupted tasks can be retried")
+    audit("task.retried", task_id, "Explicit user retry")
+    return task_view(task_id)
+
+
 def cancel_task(task_id):
     with connect() as db:
         cur = db.execute(
@@ -250,7 +277,7 @@ def status_payload():
         "system": "NEXORA LIVING AI", "operating": operating_state(cfg),
         "worker": {"enabled": cfg["enabled"], "last_heartbeat": runtime["last_heartbeat"] if runtime else None},
         "queue": {key: counts.get(key, 0) for key in
-                  ("queued", "awaiting_approval", "running", "completed", "failed", "cancelled")},
+                  ("queued", "awaiting_approval", "running", "completed", "failed", "interrupted", "cancelled")},
         "safe_actions": sorted(SAFE_ACTIONS),
         "inference": "unavailable-until-nsee-model-adapter-validation",
     }
