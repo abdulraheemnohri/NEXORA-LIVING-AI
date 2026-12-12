@@ -270,7 +270,8 @@ def run_skill(skill_id):
     return {"skill_id": skill_id, "status": "queued", "task_ids": created}
 
 
-\ndef recover_interrupted_tasks():
+
+def recover_interrupted_tasks():
     """Never replay a possibly side-effecting task automatically after a crash."""
     with connect() as db:
         interrupted = db.execute("SELECT id FROM living_tasks WHERE status='running'").fetchall()
