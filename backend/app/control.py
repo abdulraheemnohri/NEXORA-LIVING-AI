@@ -11,7 +11,7 @@ import time
 import urllib.request
 from datetime import datetime, timezone
 from typing import Any
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, BackgroundTasks
 from pydantic import BaseModel, Field
 from .database import connect
 from .config import settings
@@ -224,7 +224,7 @@ def model_status():
     }
 
 @router.post("/models/{model_id}/download")
-def start_model_download(model_id: str, background_tasks: __import__("fastapi").BackgroundTasks):
+def start_model_download(model_id: str, background_tasks: BackgroundTasks):
     from .model_catalog import MODELS
     from .model_manager import download_model, download_status
     if model_id not in MODELS:
