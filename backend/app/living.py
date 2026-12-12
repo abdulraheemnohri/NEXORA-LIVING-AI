@@ -1,0 +1,314 @@
+"""Durable user-directed operating loop. No arbitrary code or shell execution."""
+import asyncio
+import json
+from datetime import datetime, timezone
+from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
+from .config import settings
+from .database import connect
+
+router = APIRouter(prefix="/api/living", tags=["living-system"])
+SAFE_ACTIONS = {"system.health", "memory.search", "memory.save"}
+
+
+def now_utc():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def rows(sql, args=()):
+    with connect() as db:
+        return [dict(row) for row in db.execute(sql, args).fetchall()]
+
+
+def one(sql, args=()):
+    with connect() as db:
+        row = db.execute(sql, args).fetchone()
+        return dict(row) if row else None
+
+
+def get_config():
+    values = {r["key"]: r["value"] for r in rows("SELECT key,value FROM living_config")}
+    return {
+        "enabled": values.get("enabled", "1") == "1",
+        "active_hours_per_day": int(values.get("active_hours_per_day", "22")),
+        "maintenance_start": values.get("maintenance_start", "02:00"),
+        "timezone": values.get("timezone", "Asia/Karachi"),
+        "poll_interval_seconds": int(values.get("poll_interval_seconds", "5")),
+    }
+
+
+def operating_state(cfg=None, at=None):
+    cfg = cfg or get_config()
+    try:
+        zone = ZoneInfo(cfg["timezone"])
+    except (ZoneInfoNotFoundError, KeyError):
+        zone = timezone.utc
+    local = (at or datetime.now(timezone.utc)).astimezone(zone)
+    try:
+        hh, mm = (int(part) for part in cfg["maintenance_start"].split(":"))
+        if hh not in range(24) or mm not in range(60):
+            raise ValueError
+    except (ValueError, AttributeError):
+        hh, mm = 2, 0
+    duration = (24 - cfg["active_hours_per_day"]) * 60
+    start = hh * 60 + mm
+    current = local.hour * 60 + local.minute
+    maintenance = duration > 0 and ((current - start) % 1440) < duration
+    return {
+        "state": "active" if cfg["enabled"] and not maintenance else
+                 ("maintenance" if cfg["enabled"] else "paused"),
+        "local_time": local.isoformat(), "timezone": cfg["timezone"],
+        "active_hours_per_day": cfg["active_hours_per_day"],
+        "maintenance_start": f"{hh:02d}:{mm:02d}", "maintenance_minutes": duration,
+    }
+
+
+class LivingConfigInput(BaseModel):
+    enabled: bool = True
+    active_hours_per_day: int = Field(default=22, ge=1, le=24)
+    maintenance_start: str = Field(default="02:00", pattern=r"^(?:[01]\d|2[0-3]):[0-5]\d$")
+    timezone: str = Field(default="Asia/Karachi", min_length=1, max_length=64)
+    poll_interval_seconds: int = Field(default=5, ge=1, le=60)
+
+
+class LivingTaskInput(BaseModel):
+    title: str = Field(min_length=1, max_length=160)
+    instruction: str = Field(min_length=1, max_length=12000)
+    action: str = Field(min_length=1, max_length=40)
+    parameters: dict[str, Any] = Field(default_factory=dict)
+    requires_approval: bool = False
+
+
+def configure(item):
+    try:
+        ZoneInfo(item.timezone)
+    except ZoneInfoNotFoundError as exc:
+        raise HTTPException(422, "Unknown IANA timezone") from exc
+    values = {
+        "enabled": "1" if item.enabled else "0",
+        "active_hours_per_day": str(item.active_hours_per_day),
+        "maintenance_start": item.maintenance_start,
+        "timezone": item.timezone,
+        "poll_interval_seconds": str(item.poll_interval_seconds),
+    }
+    with connect() as db:
+        for key, value in values.items():
+            db.execute(
+                "INSERT INTO living_config(key,value,updated_at) VALUES(?,?,?) "
+                "ON CONFLICT(key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at",
+                (key, value, now_utc()),
+            )
+    return get_config()
+
+
+def audit(event, task_id, detail):
+    with connect() as db:
+        db.execute("INSERT INTO living_audit(event,task_id,detail,created_at) VALUES(?,?,?,?)",
+                   (event, task_id, str(detail)[:2000], now_utc()))
+
+
+def task_view(task_id):
+    item = one("SELECT * FROM living_tasks WHERE id=?", (task_id,))
+    if item:
+        item["parameters"] = json.loads(item["parameters"])
+        if item.get("result"):
+            item["result"] = json.loads(item["result"])
+    return item
+
+
+def create_task(item):
+    if item.action not in SAFE_ACTIONS:
+        raise HTTPException(422, "Action is not in the safe built-in registry")
+    if item.action == "memory.save" and not str(item.parameters.get("content", "")).strip():
+        raise HTTPException(422, "memory.save requires parameters.content")
+    if item.action == "memory.search" and not str(item.parameters.get("query", "")).strip():
+        raise HTTPException(422, "memory.search requires parameters.query")
+    status = "awaiting_approval" if item.requires_approval else "queued"
+    with connect() as db:
+        cur = db.execute(
+            """INSERT INTO living_tasks(title,instruction,action,parameters,status,created_at,updated_at)
+               VALUES(?,?,?,?,?,?,?)""",
+            (item.title.strip(), item.instruction.strip(), item.action,
+             json.dumps(item.parameters), status, now_utc(), now_utc()),
+        )
+        task_id = cur.lastrowid
+    audit("task.created", task_id, f"{item.action}:{status}")
+    return task_view(task_id)
+
+
+def decide_task(task_id, decision):
+    if decision not in {"approved", "rejected"}:
+        raise HTTPException(422, "Decision must be approved or rejected")
+    next_status = "queued" if decision == "approved" else "cancelled"
+    with connect() as db:
+        cur = db.execute(
+            "UPDATE living_tasks SET status=?,updated_at=? WHERE id=? AND status='awaiting_approval'",
+            (next_status, now_utc(), task_id),
+        )
+    if not cur.rowcount:
+        raise HTTPException(404, "Awaiting-approval task not found")
+    audit(f"task.{decision}", task_id, "User decision recorded")
+    return task_view(task_id)
+
+
+def cancel_task(task_id):
+    with connect() as db:
+        cur = db.execute(
+            "UPDATE living_tasks SET status='cancelled',updated_at=? WHERE id=? AND status IN ('queued','awaiting_approval')",
+            (now_utc(), task_id),
+        )
+    if not cur.rowcount:
+        raise HTTPException(409, "Only queued or approval-pending tasks can be cancelled")
+    audit("task.cancelled", task_id, "Cancelled by user")
+    return task_view(task_id)
+
+
+def claim_next():
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        row = db.execute("SELECT * FROM living_tasks WHERE status='queued' ORDER BY id LIMIT 1").fetchone()
+        if not row:
+            return None
+        cur = db.execute(
+            "UPDATE living_tasks SET status='running',started_at=?,updated_at=? WHERE id=? AND status='queued'",
+            (now_utc(), now_utc(), row["id"]),
+        )
+        if not cur.rowcount:
+            return None
+        return dict(db.execute("SELECT * FROM living_tasks WHERE id=?", (row["id"],)).fetchone())
+
+
+def execute_builtin(action, params):
+    if action == "system.health":
+        return {"status": "ok", "service": settings.app_name, "runtime": "control-plane"}
+    if action == "memory.search":
+        q = str(params.get("query", "")).strip()[:200]
+        limit = max(1, min(int(params.get("limit", 10)), 50))
+        needle = f"%{q}%"
+        return {"items": rows(
+            "SELECT id,kind,content,tags,updated_at FROM memories WHERE content LIKE ? OR tags LIKE ? ORDER BY updated_at DESC LIMIT ?",
+            (needle, needle, limit),
+        )}
+    if action == "memory.save":
+        content = str(params.get("content", "")).strip()
+        tags = params.get("tags", [])
+        if not content or not isinstance(tags, list) or len(tags) > 20:
+            raise ValueError("memory.save requires content and at most 20 tags")
+        timestamp = now_utc()
+        with connect() as db:
+            cur = db.execute(
+                "INSERT INTO memories(kind,content,tags,created_at,updated_at) VALUES(?,?,?,?,?)",
+                (str(params.get("kind", "lesson"))[:40], content[:12000],
+                 json.dumps([str(tag)[:64] for tag in tags]), timestamp, timestamp),
+            )
+            return {"memory_id": cur.lastrowid, "saved": True}
+    raise ValueError("Action is not in the safe built-in registry")
+
+
+def process_next_task():
+    if operating_state()["state"] != "active":
+        return None
+    task = claim_next()
+    if not task:
+        return None
+    try:
+        result = execute_builtin(task["action"], json.loads(task["parameters"]))
+        with connect() as db:
+            db.execute(
+                "UPDATE living_tasks SET status='completed',result=?,finished_at=?,updated_at=? WHERE id=?",
+                (json.dumps(result), now_utc(), now_utc(), task["id"]),
+            )
+        audit("task.completed", task["id"], task["action"])
+    except Exception as exc:
+        with connect() as db:
+            db.execute(
+                "UPDATE living_tasks SET status='failed',error=?,finished_at=?,updated_at=? WHERE id=?",
+                (str(exc)[:2000], now_utc(), now_utc(), task["id"]),
+            )
+        audit("task.failed", task["id"], str(exc)[:1000])
+    return task_view(task["id"])
+
+
+def heartbeat():
+    state = operating_state()["state"]
+    with connect() as db:
+        db.execute(
+            "INSERT INTO living_runtime(id,last_heartbeat,state,updated_at) VALUES(1,?,?,?) "
+            "ON CONFLICT(id) DO UPDATE SET last_heartbeat=excluded.last_heartbeat,state=excluded.state,updated_at=excluded.updated_at",
+            (now_utc(), state, now_utc()),
+        )
+
+
+def status_payload():
+    cfg = get_config()
+    runtime = one("SELECT * FROM living_runtime WHERE id=1")
+    counts = {r["status"]: r["count"] for r in rows(
+        "SELECT status,COUNT(*) AS count FROM living_tasks GROUP BY status")}
+    return {
+        "system": "NEXORA LIVING AI", "operating": operating_state(cfg),
+        "worker": {"enabled": cfg["enabled"], "last_heartbeat": runtime["last_heartbeat"] if runtime else None},
+        "queue": {key: counts.get(key, 0) for key in
+                  ("queued", "awaiting_approval", "running", "completed", "failed", "cancelled")},
+        "safe_actions": sorted(SAFE_ACTIONS),
+        "inference": "unavailable-until-nsee-model-adapter-validation",
+    }
+
+
+async def worker_loop():
+    while True:
+        try:
+            heartbeat()
+            process_next_task()
+            interval = get_config()["poll_interval_seconds"]
+        except Exception:
+            interval = 5
+        await asyncio.sleep(interval)
+
+
+@router.get("/status")
+def get_status():
+    return status_payload()
+
+
+@router.get("/config")
+def config_read():
+    return get_config()
+
+
+@router.put("/config")
+def config_write(item: LivingConfigInput):
+    return configure(item)
+
+
+@router.get("/tasks")
+def tasks(limit: int = 100):
+    limit = max(1, min(limit, 200))
+    items = rows("SELECT * FROM living_tasks ORDER BY id DESC LIMIT ?", (limit,))
+    for item in items:
+        item["parameters"] = json.loads(item["parameters"])
+        if item.get("result"):
+            item["result"] = json.loads(item["result"])
+    return {"items": items}
+
+
+@router.post("/tasks")
+def enqueue(item: LivingTaskInput):
+    return create_task(item)
+
+
+@router.post("/tasks/{task_id}/decision")
+def decision(task_id: int, decision: str):
+    return decide_task(task_id, decision)
+
+
+@router.post("/tasks/{task_id}/cancel")
+def cancel(task_id: int):
+    return cancel_task(task_id)
+
+
+@router.get("/audit")
+def audit_read(limit: int = 100):
+    return {"items": rows("SELECT * FROM living_audit ORDER BY id DESC LIMIT ?",
+                          (max(1, min(limit, 200)),))}
