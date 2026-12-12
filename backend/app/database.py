@@ -54,6 +54,9 @@ def init_db():
             db.execute("INSERT OR IGNORE INTO installed_tools(tool_id,enabled,installed_at) VALUES(?,1,?)", (tool_id, now))
 
         builtin_skills = ("research-assistant", "software-engineer", "knowledge-manager",
-                          "automation-planner", "system-operator", "multimodal-assistant")
+                          "automation-planner", "system-operator", "multimodal-assistant",
+                          "project-manager", "qa-engineer", "security-reviewer", "documentation-writer",
+                          "data-analyst", "content-creator", "business-planner", "product-researcher",
+                          "devops-planner", "personal-assistant")
         for skill_id in builtin_skills:
             db.execute("INSERT OR IGNORE INTO installed_skills(skill_id,enabled,installed_at) VALUES(?,1,?)", (skill_id, now))
