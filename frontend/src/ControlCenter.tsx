@@ -4,17 +4,18 @@ import { api, type Agent, type AgentTask, type Approval, type MemoryItem, type M
 
 type Tab = "providers" | "living" | "agents" | "workflows" | "approvals" | "memory" | "models" | "pc" | "voice" | "monitor";
 const tabs: { id: Tab; label: string; icon: typeof Bot }[] = [
+  { id: "providers", label: "Providers & skills", icon: Puzzle },
   { id: "living", label: "Living system", icon: HeartPulse },
   { id: "agents", label: "AI Agents", icon: Bot }, { id: "workflows", label: "Workflows", icon: GitBranch },
   { id: "approvals", label: "Approvals", icon: ShieldCheck }, { id: "memory", label: "Knowledge memory", icon: Database }, { id: "models", label: "Native silicon", icon: Cpu }, { id: "pc", label: "PC control", icon: Laptop },
   { id: "voice", label: "Voice", icon: Headphones }, { id: "monitor", label: "Live monitor", icon: Activity },
 ];
 export default function ControlCenter() {
-  const [tab,setTab]=useState<Tab>("agents");
+  const [tab,setTab]=useState<Tab>("providers");
   return <section className="content-page">
     <div className="page-intro"><div className="section-icon"><GitBranch size={22}/></div><div><h2>AI operations center</h2><p>Agents, workflows, human approvals, voice and runtime monitoring.</p></div></div>
     <div className="control-tabs">{tabs.map(t=>{const Icon=t.icon;return <button key={t.id} className={tab===t.id?"control-tab active":"control-tab"} onClick={()=>setTab(t.id)}><Icon size={15}/>{t.label}</button>})}</div>
-    {tab==="providers"&&<ProvidersTools/>}{tab==="living"&&<LivingSystem/>}{tab==="agents"&&<Agents/>}{tab==="workflows"&&<Workflows/>}{tab==="approvals"&&<Approvals/>}{tab==="memory"&&<KnowledgeMemory/>}{tab==="models"&&<Models/>}{tab==="pc"&&<PcControl/>}{tab==="voice"&&<Voice/>}{tab==="monitor"&&<Monitor/>}
+    {tab==="providers"&&<ProvidersTools/>}{tab==="providers"&&<ProvidersTools/>}{tab==="living"&&<LivingSystem/>}{tab==="agents"&&<Agents/>}{tab==="workflows"&&<Workflows/>}{tab==="approvals"&&<Approvals/>}{tab==="memory"&&<KnowledgeMemory/>}{tab==="models"&&<Models/>}{tab==="pc"&&<PcControl/>}{tab==="voice"&&<Voice/>}{tab==="monitor"&&<Monitor/>}
   </section>;
 }
 
