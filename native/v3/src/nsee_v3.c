@@ -26,7 +26,8 @@ nsee_v3_status nsee_v3_router_topk(const float *logits,uint32_t count,uint32_t t
  for(i=0;i<topk;i++){uint32_t best=UINT32_MAX;for(j=0;j<count;j++){uint32_t p,used=0;for(p=0;p<i;p++)if(ids[p]==j){used=1;break;}if(!used&&(best==UINT32_MAX||logits[j]>logits[best]||(logits[j]==logits[best]&&j<best)))best=j;}if(best==UINT32_MAX)return NSEE_V3_NUMERIC_ERROR;ids[i]=best;if(logits[best]>maxv)maxv=logits[best];}
  for(i=0;i<topk;i++){weights[i]=(float)exp((double)logits[ids[i]]-maxv);sum+=weights[i];}
  if(!(sum>0)||!isfinite(sum))return NSEE_V3_NUMERIC_ERROR;
- for(i=0;i<topk;i++)weights[i]=(float)(weights[i]/sum);return NSEE_V3_OK;
+ for(i=0;i<topk;i++) { weights[i]=(float)(weights[i]/sum); }
+ return NSEE_V3_OK;
 }
 nsee_v3_status nsee_v3_gated_deltanet_step(const float *q,const float *k,const float *v,float decay,float beta,uint32_t kd,uint32_t vd,float *state,float *out){
  uint32_t i,j;if(!q||!k||!v||!state||!out||!kd||!vd||!isfinite(decay)||!isfinite(beta)||decay<0||decay>1||beta<0||beta>1)return NSEE_V3_INVALID_ARGUMENT;
