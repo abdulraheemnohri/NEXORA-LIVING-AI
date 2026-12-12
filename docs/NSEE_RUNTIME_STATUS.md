@@ -1,0 +1,40 @@
+# NSEE runtime implementation status
+
+## Implemented in this phase
+
+- Portable C11 tensor validation (rank, dimensions, overflow and element count).
+- Bounded caller-owned arena allocator with power-of-two alignment checks.
+- Float32 reference operators: add, multiply, SiLU, RMSNorm and matrix multiplication.
+- CMake build and CTest unit suite.
+- Backend host inventory endpoint reports CPU ISA flags and conservative accelerator/toolchain hints.
+- CI builds and tests the native C runtime on Linux.
+
+## Not implemented / not verified
+
+- Full transformer graph importer and executor.
+- Tokenizer and model-format parser.
+- Quantized integer kernels and model quantization loaders.
+- Hexagon v81 target compiler integration, DSP image loader and device RPC.
+- HVX/HMX kernels, VTCM allocator and DMA queues.
+- Qwen4 exact config/parser and Gated DeltaNet recurrent kernel.
+- MoE router and expert kernel fusion.
+- Engram table index format, UFS streaming, DMA and bounded page cache.
+- GPU/NPU vendor backends for Apple, Intel, AMD, NVIDIA, MediaTek, Samsung, Google, Huawei and others.
+- Android native bridge and Windows device driver/backend adapters.
+
+## Build portable reference runtime
+
+Linux/macOS:
+```sh
+cd native
+./build.sh
+```
+
+Windows (Visual Studio Developer PowerShell):
+```powershell
+cmake -S native -B native/build
+cmake --build native/build --config Release
+ctest --test-dir native/build -C Release --output-on-failure
+```
+
+Portable CPU reference kernels are not a model inference engine. Hardware backend status remains unverified until device-level tests pass.
