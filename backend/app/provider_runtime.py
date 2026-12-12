@@ -95,6 +95,16 @@ SKILL_CATALOG = [
     {"id": "automation-planner", "name": "Automation planner", "description": "Design approval-aware automation workflows; does not run arbitrary commands.", "tools": ["system.health", "memory.search"], "status": "available"},
     {"id": "system-operator", "name": "System operator", "description": "Inspect system status and report operational issues without privileged changes.", "tools": ["system.health"], "status": "available"},
     {"id": "multimodal-assistant", "name": "Multimodal assistant", "description": "Prepare workflows for image, audio and video models when a compatible provider is configured.", "tools": ["memory.search", "memory.save"], "status": "available"},
+    {"id": "project-manager", "name": "Project manager", "description": "Break user objectives into milestones, risks, owners and measurable acceptance criteria.", "tools": ["agents.list", "workflows.list", "tasks.list", "memory.search", "memory.save"], "status": "available"},
+    {"id": "qa-engineer", "name": "QA engineer", "description": "Design test strategies, regression matrices and reproducible bug reports.", "tools": ["workflows.list", "tasks.list", "memory.search", "memory.save"], "status": "available"},
+    {"id": "security-reviewer", "name": "Security reviewer", "description": "Perform read-only threat modeling and identify security risks; never change controls or access secrets.", "tools": ["system.health", "system.metrics", "memory.search"], "status": "available"},
+    {"id": "documentation-writer", "name": "Documentation writer", "description": "Prepare technical documentation, setup guides and changelog drafts.", "tools": ["memory.search", "memory.save"], "status": "available"},
+    {"id": "data-analyst", "name": "Data analyst", "description": "Plan data analysis, explain metrics and identify missing evidence; no fabricated results.", "tools": ["system.metrics", "memory.search", "memory.save"], "status": "available"},
+    {"id": "content-creator", "name": "Content creator", "description": "Draft platform-specific content and campaign concepts for user review.", "tools": ["memory.search", "memory.save"], "status": "available"},
+    {"id": "business-planner", "name": "Business planner", "description": "Evaluate business workflows, assumptions, cost models and practical execution plans.", "tools": ["memory.search", "memory.save", "workflows.list"], "status": "available"},
+    {"id": "product-researcher", "name": "Product researcher", "description": "Compare product requirements, risks and evidence using user-supplied or connected sources.", "tools": ["memory.search", "memory.save"], "status": "available"},
+    {"id": "devops-planner", "name": "DevOps planner", "description": "Plan CI/CD, monitoring, backup and deployment changes; no direct production operations.", "tools": ["system.health", "system.metrics", "workflows.list", "memory.search"], "status": "available"},
+    {"id": "personal-assistant", "name": "Personal assistant", "description": "Organize user-requested tasks, notes and schedules; ask before external actions.", "tools": ["tasks.list", "approvals.list", "memory.search", "memory.save"], "status": "available"},
 ]
 
 
