@@ -63,6 +63,14 @@ Unknown actions are rejected. Arbitrary shell, PowerShell, generated code, netwo
 - Hermes toolsets and major tools are catalogued as runtime-pending; no third-party Hermes plugin or skill is silently installed.
 - Gemma 4 E2B, E4B, 12B Unified and 26B A4B checkpoints are listed with modalities, context sizes and hardware warnings. They are downloadable by explicit user action but are not executable by NSEE yet.
 
+### NSEE V3 — bare-metal C foundation (new)
+- Added an isolated C11-only V3 target under `native/v3`; no llama.cpp, Qualcomm QNN, C++, Python or third-party inference runtime is linked.
+- Added an 8 MiB on-chip workspace planner for tiled MoE execution and deterministic top-k routing.
+- Added a portable Gated DeltaNet-style recurrent state-update reference kernel.
+- Added a storage-to-device DMA callback contract with chunking and strict alignment checks; no host staging buffer is allocated by this C API.
+- Added device capability validation and native unit tests; integrated V3 into the parent CMake build.
+- Hardware status remains unverified: no actual fused expert-weight execution, Hexagon matrix-engine kernel, UFS DMA driver or target-device 8 MiB allocation is claimed.
+
 ## Not yet implemented
 
 - A verified native transformer inference runtime and model token generation.
@@ -84,9 +92,9 @@ CI workflow covers backend tests, frontend TypeScript build/tests, PC-agent test
 
 ## Immediate next milestones
 
-1. Native safetensors shard index and OS-specific bounded file adapter.
-2. Qwen2-family config and tokenizer parser in native C.
-3. Qwen2.5-0.5B graph importer and reference CPU inference.
+1. Complete the V3 fused MoE expert-weight execution path using the tile plan and real storage/DMA adapter.
+2. Implement the exact target model's native C config/tokenizer and graph importer.
+3. Add V3 Hexagon/DSP backend using the documented SDK and named-device bring-up tests.
 4. Differential model output tests and memory/latency profiling.
 5. Add packed INT4 kernels and calibrated quantization.
 6. Integrate model inference into the living planner only after validation.
