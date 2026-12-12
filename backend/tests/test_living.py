@@ -58,3 +58,21 @@ def test_living_cancel_and_config_validation():
             "maintenance_start": "25:00", "timezone": "Asia/Karachi",
             "poll_interval_seconds": 5})
         assert invalid.status_code == 422
+
+
+def test_interrupted_task_requires_explicit_retry():
+    from app.database import connect
+    from app.living import recover_interrupted_tasks
+    with TestClient(app) as client:
+        task = client.post("/api/living/tasks", json={
+            "title": "Crash recovery test", "instruction": "Simulate worker crash",
+            "action": "system.health"})
+        task_id = task.json()["id"]
+        with connect() as db:
+            db.execute("UPDATE living_tasks SET status='running' WHERE id=?", (task_id,))
+        recover_interrupted_tasks()
+        interrupted = next(x for x in client.get("/api/living/tasks").json()["items"] if x["id"] == task_id)
+        assert interrupted["status"] == "interrupted"
+        retried = client.post(f"/api/living/tasks/{task_id}/retry")
+        assert retried.status_code == 200
+        assert retried.json()["status"] == "queued"
