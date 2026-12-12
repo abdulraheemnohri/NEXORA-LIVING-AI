@@ -64,6 +64,7 @@ def test_interrupted_task_requires_explicit_retry():
     from app.database import connect
     from app.living import recover_interrupted_tasks
     with TestClient(app) as client:
+        client.put("/api/living/config", json={"enabled": False, "active_hours_per_day": 22, "maintenance_start": "02:00", "timezone": "Asia/Karachi", "poll_interval_seconds": 5})
         task = client.post("/api/living/tasks", json={
             "title": "Crash recovery test", "instruction": "Simulate worker crash",
             "action": "system.health"})
