@@ -3,6 +3,8 @@
 ## Implemented in this phase
 
 - Portable C11 tensor validation (rank, dimensions, overflow and element count).
+- Bounded native C safetensors JSON-header parser: caller-owned metadata storage, supported dtype/shape/offset extraction, payload-bound checks, tensor byte-count validation, duplicate-name and overlapping-range rejection.
+- Safetensors parser regression tests for metadata, F32/F16 tensors, shape/offset mismatches, capacity limits and overlapping payload ranges.
 - Bounded caller-owned arena allocator with power-of-two alignment checks.
 - Float32 reference operators: add, multiply, SiLU, RMSNorm and matrix multiplication.
 - CMake build and CTest unit suite.
@@ -12,7 +14,8 @@
 ## Not implemented / not verified
 
 - Full transformer graph importer and executor.
-- Tokenizer and model-format parser.
+- Tokenizer and architecture/config parser.
+- Safetensors tensor payload reader, file I/O, shard manifest handling and mmap/streaming integration. The current parser reads and validates a supplied JSON header only; it does not load tensor payloads or execute a model.
 - Quantized integer kernels and model quantization loaders.
 - Hexagon v81 target compiler integration, DSP image loader and device RPC.
 - HVX/HMX kernels, VTCM allocator and DMA queues.
