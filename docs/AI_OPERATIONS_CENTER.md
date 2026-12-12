@@ -67,3 +67,6 @@ For a physical Android device, configure a trusted LAN address and explicit CORS
 - Active skills can only compose `system.health`, `memory.search` and `memory.save` until additional adapters are implemented and independently permissioned.
 - Skills cannot install arbitrary code, alter the trusted policy kernel (System 1), or expand their own permissions.
 - Running an active skill enqueues its steps into the persistent task queue; the operating scheduler processes them.
+
+## Scheduled maintenance
+During the configured maintenance window, the worker pauses task execution and performs one daily SQLite `PRAGMA quick_check` plus `PRAGMA optimize`. The run is recorded in the maintenance ledger and exposed through `GET /api/living/maintenance`. The check is idempotent per local calendar day.
