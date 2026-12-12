@@ -2,10 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { Activity, Bot, Check, ChevronRight, Cpu, Database, Download, GitBranch, Headphones, Mic, Play, Plus, RefreshCw, ShieldCheck, Trash2, Volume2, X } from "lucide-react";
 import { api, type Agent, type AgentTask, type Approval, type MemoryItem, type Metrics, type ModelStatus, type Workflow } from "./api";
 
-type Tab = "agents" | "workflows" | "approvals" | "models" | "voice" | "monitor";
+type Tab = "agents" | "workflows" | "approvals" | "memory" | "models" | "voice" | "monitor";
 const tabs: { id: Tab; label: string; icon: typeof Bot }[] = [
   { id: "agents", label: "AI Agents", icon: Bot }, { id: "workflows", label: "Workflows", icon: GitBranch },
-  { id: "approvals", label: "Approvals", icon: ShieldCheck }, { id: "models", label: "Model manager", icon: Cpu },
+  { id: "approvals", label: "Approvals", icon: ShieldCheck }, { id: "memory", label: "Knowledge memory", icon: Database }, { id: "models", label: "Model manager", icon: Cpu },
   { id: "voice", label: "Voice", icon: Headphones }, { id: "monitor", label: "Live monitor", icon: Activity },
 ];
 export default function ControlCenter() {
@@ -13,10 +13,19 @@ export default function ControlCenter() {
   return <section className="content-page">
     <div className="page-intro"><div className="section-icon"><GitBranch size={22}/></div><div><h2>AI operations center</h2><p>Agents, workflows, human approvals, voice and runtime monitoring.</p></div></div>
     <div className="control-tabs">{tabs.map(t=>{const Icon=t.icon;return <button key={t.id} className={tab===t.id?"control-tab active":"control-tab"} onClick={()=>setTab(t.id)}><Icon size={15}/>{t.label}</button>})}</div>
-    {tab==="agents"&&<Agents/>}{tab==="workflows"&&<Workflows/>}{tab==="approvals"&&<Approvals/>}{tab==="models"&&<Models/>}{tab==="voice"&&<Voice/>}{tab==="monitor"&&<Monitor/>}
+    {tab==="agents"&&<Agents/>}{tab==="workflows"&&<Workflows/>}{tab==="approvals"&&<Approvals/>}{tab==="memory"&&<KnowledgeMemory/>}{tab==="models"&&<Models/>}{tab==="voice"&&<Voice/>}{tab==="monitor"&&<Monitor/>}
   </section>;
 }
-function Agents(){
+
+function KnowledgeMemory(){
+ const [items,setItems]=useState<MemoryItem[]>([]),[content,setContent]=useState(""),[kind,setKind]=useState("note"),[query,setQuery]=useState(""),[error,setError]=useState("");
+ const load=useCallback(async(q=query)=>{try{setItems((await api.memories(q)).items);setError("")}catch(e){setError(err(e))}},[query]);
+ useEffect(()=>{void load("")},[]);
+ async function save(){try{await api.addMemory(content,kind);setContent("");await load("")}catch(e){setError(err(e))}}
+ async function remove(id:number){try{await api.deleteMemory(id);await load("")}catch(e){setError(err(e))}}
+ return <Panel title="Persistent knowledge notes" subtitle="Explicitly saved notes in local SQLite. Search and delete are supported; automatic extraction is not enabled."><div className="memory-search"><input value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")void load(query)}} placeholder="Search saved memories…"/><button className="secondary-button" onClick={()=>void load(query)}><RefreshCw size={14}/> Search</button></div><Field label="Memory type"><select value={kind} onChange={e=>setKind(e.target.value)}><option value="note">Note</option><option value="preference">Preference</option><option value="project">Project</option><option value="fact">Fact</option></select></Field><Field label="Memory content"><textarea rows={3} value={content} onChange={e=>setContent(e.target.value)} placeholder="Save a useful fact or project note…"/></Field><button className="primary-button" disabled={!content.trim()} onClick={()=>void save()}><Plus size={15}/> Save memory</button>{items.length?items.map(m=><div className="memory-item" key={m.id}><div><span className="tag neutral">{m.kind}</span><p>{m.content}</p><small>{m.created_at}</small></div><button className="mini-button danger" onClick={()=>void remove(m.id)} aria-label="Delete memory"><Trash2 size={14}/></button></div>):<EmptyText>No saved notes found.</EmptyText>}{error&&<ErrorText>{error}</ErrorText>}</Panel>;
+}
+\nfunction Agents(){
  const [items,setItems]=useState<Agent[]>([]),[tasks,setTasks]=useState<AgentTask[]>([]),[name,setName]=useState("Research assistant"),[instructions,setInstructions]=useState("Research, analyze and summarize. Never claim to perform external actions."),[prompt,setPrompt]=useState("Summarize the current project status."),[selected,setSelected]=useState<number|undefined>(),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const load=useCallback(async()=>{try{const [a,t]=await Promise.all([api.agents(),api.tasks()]);setItems(a.items);setTasks(t.items);if(!selected&&a.items[0])setSelected(a.items[0].id)}catch(e){setError(err(e))}},[selected]);
  useEffect(()=>{void load()},[load]);
