@@ -47,7 +47,10 @@ def init_db():
             skill_id TEXT PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 1,installed_at TEXT NOT NULL)""")
 
         now = __import__("datetime").datetime.now(__import__("datetime").timezone.utc).isoformat()
-        for tool_id in ("system.health", "memory.search", "memory.save"):
+        builtin_tools = ("system.health", "memory.search", "memory.save", "agents.list",
+                         "workflows.list", "tasks.list", "approvals.list", "models.list",
+                         "skills.list", "system.metrics")
+        for tool_id in builtin_tools:
             db.execute("INSERT OR IGNORE INTO installed_tools(tool_id,enabled,installed_at) VALUES(?,1,?)", (tool_id, now))
 
         builtin_skills = ("research-assistant", "software-engineer", "knowledge-manager",
