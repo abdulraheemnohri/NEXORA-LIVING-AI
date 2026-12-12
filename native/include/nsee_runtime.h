@@ -2,6 +2,7 @@
 #define NSEE_RUNTIME_H
 
 #include "nsee_backend.h"
+#include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -34,6 +35,13 @@ nsee_status nsee_rms_norm_f32(const nsee_tensor *input, nsee_tensor *out,
                               uint64_t width, float epsilon);
 nsee_status nsee_matmul_f32(const nsee_tensor *a, const nsee_tensor *b,
                             nsee_tensor *out, uint64_t m, uint64_t k, uint64_t n);
+
+/* Symmetric per-tensor signed-int8 quantization and reference matrix multiply. */
+nsee_status nsee_quantize_s8(const float *input, int8_t *output,
+                             uint64_t elements, float *scale);
+nsee_status nsee_matmul_i8_f32(const int8_t *a, const int8_t *b, float *out,
+                               uint64_t m, uint64_t k, uint64_t n,
+                               float scale_a, float scale_b);
 
 #ifdef __cplusplus
 }
