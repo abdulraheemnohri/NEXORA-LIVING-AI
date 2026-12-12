@@ -80,3 +80,30 @@ jobs:
         run: cmake --build native/build --parallel
       - name: Run native runtime tests
         run: ctest --test-dir native/build --output-on-failure
+
+  windows-scripts:
+    runs-on: windows-latest
+    steps:
+      - name: Download source archive
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl.exe -fsSL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$env:GITHUB_REPOSITORY/tarball/$env:GITHUB_SHA" -o source.tar.gz
+          New-Item -ItemType Directory -Force source | Out-Null
+          tar.exe -xzf source.tar.gz -C source --strip-components=1
+          Copy-Item source\* . -Recurse -Force
+          Remove-Item source,source.tar.gz -Recurse -Force
+      - name: Validate PowerShell scripts
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem scripts/windows -Filter *.ps1
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error "$($file.Name): $($_.Message)" }
+              exit 1
+            }
+          }
