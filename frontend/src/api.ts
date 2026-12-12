@@ -14,7 +14,7 @@ export type Metrics = { platform: string; python: string; uptime_seconds: number
 
 export type LivingConfig = { enabled: boolean; active_hours_per_day: number; maintenance_start: string; timezone: string; poll_interval_seconds: number };
 export type LivingTask = { id: number; title: string; instruction: string; action: string; parameters: Record<string, unknown>; status: string; result?: unknown; error?: string; created_at: string };
-export type LivingStatus = { system: string; operating: { state: string; local_time: string; timezone: string; active_hours_per_day: number; maintenance_start: string; maintenance_minutes: number }; worker: { enabled: boolean; last_heartbeat: string | null }; queue: Record<string, number>; safe_actions: string[]; inference: string };
+export type LivingStatus = { system: string; operating: { state: string; local_time: string; timezone: string; active_hours_per_day: number; maintenance_start: string; maintenance_minutes: number }; worker: { enabled: boolean; last_heartbeat: string | null }; queue: Record<string, number>; safe_actions: string[]; inference: string; last_maintenance?: {maintenance_day: string; status: string; finished_at: string} | null };
 
 
 export type LivingSkill = { id: number; version: number; name: string; description: string; definition: {action: string; parameters: Record<string, unknown>}[]; status: string; test_report?: {passed: boolean; executed: boolean; errors: string[]} };
