@@ -6,12 +6,14 @@ from .database import init_db
 from .schemas import ChatRequest,ChatResponse
 from .memory import add_message,recent_messages,list_conversations
 from .brain import generate
-app=FastAPI(title=settings.app_name,version="0.1.0")
-app.add_middleware(CORSMiddleware,allow_origins=["http://127.0.0.1:5173","http://localhost:5173"],allow_credentials=False,allow_methods=["GET","POST"],allow_headers=["Content-Type"])
+from .control import router as control_router
+app=FastAPI(title=settings.app_name,version="0.2.0")
+app.add_middleware(CORSMiddleware,allow_origins=["http://127.0.0.1:5173","http://localhost:5173"],allow_credentials=False,allow_methods=["GET","POST","PATCH","DELETE"],allow_headers=["Content-Type"])
+app.include_router(control_router)
 @app.on_event("startup")
 def startup(): init_db()
 @app.get("/api/health")
-def health(): return {"status":"ok","service":settings.app_name}
+def health(): return {"status":"ok","service":settings.app_name,"version":"0.2.0"}
 @app.get("/api/conversations")
 def conversations(): return {"items":list_conversations()}
 @app.get("/api/conversations/{conversation_id}")
