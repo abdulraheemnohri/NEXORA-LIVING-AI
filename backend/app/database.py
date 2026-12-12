@@ -38,3 +38,10 @@ def init_db():
         db.execute("""CREATE TABLE IF NOT EXISTS living_maintenance(
             id INTEGER PRIMARY KEY AUTOINCREMENT,maintenance_day TEXT NOT NULL UNIQUE,
             status TEXT NOT NULL,details TEXT NOT NULL,started_at TEXT NOT NULL,finished_at TEXT NOT NULL)""")
+
+        db.execute("""CREATE TABLE IF NOT EXISTS provider_settings(
+            key TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS installed_tools(
+            tool_id TEXT PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 1,installed_at TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS installed_skills(
+            skill_id TEXT PRIMARY KEY,enabled INTEGER NOT NULL DEFAULT 1,installed_at TEXT NOT NULL)""")
